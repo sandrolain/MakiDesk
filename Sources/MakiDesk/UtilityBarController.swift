@@ -119,6 +119,9 @@ final class UtilityBarController {
         case let .shortcut(action):
             dismissForCommand()
             WorkspaceStore.shared.applyShortcut(action)
+        case .launchBLE:
+            dismissForCommand()
+            BLELauncher.open()
         case let .toggle(toggle):
             switch toggle {
             case .pointerEffects:

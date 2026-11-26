@@ -25,7 +25,7 @@ never draws a separate desktop or mirrors their content as a workspace.
 - Panels are `NSPanel`s or `NSWindow`s with `NSHostingView`/AppKit content:
   the window switcher, notes, clipboard, shelf, shortcuts reference, HUD,
   overlay and peek. Settings is the SwiftUI scene.
-- MakiDesk is one process; Notes, Terminal, Docker and Browser have separate
+- MakiDesk is one process; Notes, Terminal, Docker, Browser and BLE are separate
   helper apps. Notes runs the shared executable in its own process with an
   independent `NotesStore`; state lives in `WorkspaceStore` (windows, groups,
   scenes, settings),
@@ -95,6 +95,7 @@ never draws a separate desktop or mirrors their content as a workspace.
 | `DockerClient.swift`                                                                                            | The MakiDesk side of the Docker helper: launch, one socket, handshake, theme notifications and the `openExec` bridge to the terminal.                                   |
 | `Docker/`                                                                                                       | The separate `MakiDockerCore`/`MakiDeskDocker` package: CLI JSON models and parsers, Compose grouping, prune plan, window, logs/stats/inspect and settings.             |
 | `Browser/`                                                                                                       | The separate `MakiBrowser`/`MakiDeskBrowser` app: MRU vertical tabs with the 24/48 h lifecycle, icon rail, address overlay with local history, content blocker, favicon tint and on-device summaries.                                      |
+| `BLE/`                                                                                                           | The separate CoreBluetooth scanner app: explicit bounded scans, advertisement-derived metadata, per-peripheral in-memory GATT cache, explicit reads, persistent selected-device connection and Bluetooth SIG UUID labels/icons. |
 | `Settings.swift`                                                                                                | Typed reads and the declared defaults; `register(defaults:)` is built from the same table, so "unset" and "the default" are one value.                                  |
 | `Theme.swift`, `MenuBarIcon.swift`                                                                              | Palette themes and the menu-bar glyph.                                                                                                                                  |
 | `LegacyMigration.swift`                                                                                         | One-time migration from the project's previous name.                                                                                                                    |
@@ -373,8 +374,9 @@ pinned bar instead of closing it. `UtilityBarController` samples the pointer at
 `RunLoop.common` timer that exists only while the setting is on, and stops it,
 the click monitors and the `NSWorkspace` observers when it is turned off.
 `BarItemCatalog` is the only list of controls: command entries name an existing
-`ShortcutAction`, while option entries call the setting owner directly, so the
-bar never grows a second implementation of either behavior. `BarConfiguration`
+`ShortcutAction`, one app launcher without a keyboard shortcut opens BLE, and
+option entries call the setting owner directly, so the bar never grows a
+second implementation of either behavior. `BarConfiguration`
 (`Application Support/MakiDesk/utility-bar.json`) holds
 the presentation the catalog does not: visibility, order inside each zone and an
 optional title and symbol per button. It is the only hand-editable bar state,

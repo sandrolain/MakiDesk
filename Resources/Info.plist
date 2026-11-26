@@ -24,6 +24,8 @@
     <string>2</string>
     <key>LSMinimumSystemVersion</key>
     <string>26.0</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>MakiDesk BLE scans for nearby Bluetooth Low Energy devices and connects to a device when you explicitly request its services.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>

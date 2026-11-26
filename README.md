@@ -72,6 +72,19 @@ shows app-sized icons in a three-column chooser and remembers external apps in
 last-used order. It also has private tabs with ephemeral site data, an adjustable
 Reader view, per-site data clearing and a per-tab Safari Web Inspector toggle.
 
+### Nearby BLE devices
+
+**BLE Scanner** opens a separate native helper from the menu bar or utility
+bar. Scanning is
+explicit and time-bounded; select a discovered peripheral and request its GATT
+services and characteristic properties when needed. Results are cached in
+memory until the helper closes and use Bluetooth SIG names/icons where known.
+The list can infer broad device categories and some manufacturers from fields
+in the BLE advertisement, when the device provides them. It shows the system
+UUID because macOS does not expose BLE MAC addresses through CoreBluetooth.
+Characteristic values are read only on an explicit per-characteristic request;
+the connection remains open until you disconnect or select another device.
+
 ### A pointer you can find
 
 `⌃⌥⇧P` pulses three rings around the pointer, on the display it is on: useful

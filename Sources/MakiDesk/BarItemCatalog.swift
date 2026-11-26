@@ -33,6 +33,8 @@ struct BarItem: Identifiable, Equatable {
     enum Kind: Equatable, Sendable {
         /// Runs the same action the shortcut and the menu run.
         case shortcut(WindowController.ShortcutAction)
+        /// Launches the BLE helper, which has a menu entry but no keyboard shortcut.
+        case launchBLE
         /// A setting with a direct on/off state, shown as a toggle.
         case toggle(Toggle)
         case info(Info)
@@ -100,7 +102,7 @@ struct BarItem: Identifiable, Equatable {
             base = labels ? 92 : 68
         case .pin, .overflow, .customize:
             base = 40
-        case .shortcut:
+        case .shortcut, .launchBLE:
             base = labels ? 42 + CGFloat(title.count) * 7.0 : 42
         case .toggle:
             base = labels ? 42 + CGFloat(title.count) * 7.0 : 42
@@ -117,7 +119,7 @@ enum BarItemCatalog {
     static func category(for id: String) -> BarItem.Category? {
         switch id {
         case "notes", "clipboard", "shelf", "checklist", "timer": return .panels
-        case "command", "terminal", "terminalQuake", "docker", "browser": return .apps
+        case "command", "terminal", "terminalQuake", "docker", "browser", "ble": return .apps
         case "screenshot", "text", "colour", "measure", "locatePointer", "ports": return .tools
         case "focusBorder", "focusDim", "miniMap", "pointerEffects", "clickRipple",
              "keyboardSounds": return .quickToggles
@@ -159,6 +161,8 @@ enum BarItemCatalog {
                 zone: .utility, kind: .shortcut(.openDocker), priority: 2),
         BarItem(id: "browser", title: "Browser", symbol: "safari",
                 zone: .utility, kind: .shortcut(.openBrowser), priority: 2),
+        BarItem(id: "ble", title: "BLE Scanner", symbol: "dot.radiowaves.left.and.right",
+                zone: .utility, kind: .launchBLE, priority: 2),
     ]
 
     static let toggles: [BarItem] = [

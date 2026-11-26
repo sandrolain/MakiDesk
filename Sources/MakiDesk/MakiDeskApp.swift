@@ -130,6 +130,9 @@ struct MakiDeskApp: App {
             menuButton("Browser", keys: shortcutKeys(.openBrowser), icon: "safari") {
                 BrowserLauncher.shared.open()
             }
+            menuButton("BLE Scanner", icon: "dot.radiowaves.left.and.right") {
+                BLELauncher.open()
+            }
             Menu {
                 // No remaining time in these titles: a title that changed every
                 // second rebuilt the open menu and closed it under the pointer.

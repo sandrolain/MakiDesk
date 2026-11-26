@@ -8,6 +8,7 @@ titles, previews, notes, clipboard contents, recognized text or files anywhere.
 - [What is read](#what-is-read)
 - [What is stored](#what-is-stored)
 - [Docker](#docker)
+- [BLE scanner](#ble-scanner)
 - [Clipboard](#clipboard)
 - [Shelf](#shelf)
 - [Dropzones](#dropzones)
@@ -26,6 +27,7 @@ macOS privacy permissions only for the features that need them:
 | **Accessibility** | Read and move other apps' windows, paste into the front app, and listen for the shake gesture. |
 | **Input Monitoring** | Optional keyboard sound feedback and drag-from-anywhere. Requested only when you enable the corresponding feature; the sound listener receives key-down/key-up events, while the drag listener can suppress and rewrite mouse-down/drag/up events only for an ⌥-drag gesture while enabled. |
 | **Apple Intelligence** | Rewriting notes uses the on-device model only: no network, no account, no content in logs. |
+| **Bluetooth** | The separate BLE scanner discovers nearby BLE advertisements after you press Scan and connects to a selected peripheral only after you request service discovery. |
 | **Ollama (Notes)** | When selected, note text is sent to the local Ollama server at `127.0.0.1:11434` for rewriting. MakiDesk does not send it to a cloud service. |
 | **Screen Recording** | Live window previews, the content measure used by the suggested/content-weighted layouts, the area selected for text recognition, the annotated captures and screen recordings (T40). A recording can include the system's own sound; the microphone is never used. |
 
@@ -384,6 +386,26 @@ user selects MakiDesk Browser. Choosing another installed app passes that URL
 to the selected app; no cookies or credentials are copied. Setting the default
 browser is an explicit user action and macOS controls any confirmation. A
 download flow is not implemented yet.
+
+## BLE scanner
+
+MakiDesk BLE is a separately bundled app (`com.makidesk.app.ble`) using
+CoreBluetooth. The user starts each scan explicitly and requests service
+discovery for an individually selected device. The connection remains open
+after discovery and reads until the user selects another device, presses
+Disconnect, or the device or system ends it. The scanner displays advertised names, signal strength and the
+system-assigned peripheral UUID. CoreBluetooth on macOS does not expose BLE MAC
+addresses. Service and characteristic UUIDs and characteristic properties are
+held in an in-memory cache keyed by CoreBluetooth's peripheral UUID for the
+open session; the cache is discarded when the helper closes. A characteristic
+value is requested only when the user presses that characteristic's **Read**
+button, and the returned bytes remain in the same session cache. MakiDesk does
+not write values or enable notifications. Advertisement
+names, RSSI, advertised service UUIDs and manufacturer company identifiers are
+also held in memory while the list is shown. Characteristic values are not read
+automatically. No device inventory is persisted or sent to a MakiDesk service.
+macOS may ask the user to authorize Bluetooth access when the scanner first
+starts a scan.
 
 ## Clipboard
 

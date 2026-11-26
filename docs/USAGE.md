@@ -21,6 +21,7 @@ through Accessibility.
 - [Terminal](#terminal)
 - [Docker](#docker)
 - [Browser](#browser)
+- [BLE scanner](#ble-scanner)
 - [Clipboard history](#clipboard-history)
 - [Shelf](#shelf)
 - [Dropzones](#dropzones)
@@ -1201,6 +1202,44 @@ browser without touching MakiDesk.
 The browser needs no Accessibility or Screen Recording permission. The
 `⌃⌥⌘W` shortcut is global; the `⌘` shortcuts above work only while the browser
 window is key.
+
+## BLE scanner
+
+Choose **BLE Scanner** in the MakiDesk menu or utility bar to open the separate
+**MakiDesk BLE** app. Press **Scan** to look for nearby Bluetooth Low Energy
+devices; the **Stop** button shows the countdown and scanning ends after 25 seconds,
+or when you press it. Device
+rows show the advertised name (when available), signal strength, and the
+system-provided peripheral UUID. macOS CoreBluetooth does not expose BLE MAC
+addresses, so the UUID is the available identifier.
+
+The BLE window supports **⌘W** to close, **⌘Q** to quit, and **⌘M** to
+minimize. Use **⌃⌘F** for full screen, **⌘⌥=** to grow the window and **⌘⌥-**
+to shrink it; the **Window** menu also provides Zoom. Use **⌘R** to start or
+stop scanning, and Tab/arrow keys to move between controls and device rows.
+
+Select a device and press **Discover services & characteristics** to connect
+and explicitly request its GATT services and characteristic metadata. This
+lists UUIDs and supported operations; recognised standard UUIDs show their
+Bluetooth SIG names and category icons. The result is cached in memory for the lifetime
+of the helper, so selecting that device again restores the result; **Refresh
+services & characteristics** performs a new explicit discovery. For a
+characteristic marked `Read`, press its **Read** button to request its value;
+the app shows hexadecimal bytes and printable UTF-8 text when available. Values
+are kept in memory for the helper session. The app never writes characteristic
+values, and it does not enable notifications automatically. The BLE connection
+stays open after discovery and reads so later requests can reuse it. Select a
+different device or press **Disconnect** to close it; the peripheral or macOS
+may also end the connection.
+
+When an advertisement includes service UUIDs or manufacturer data, the device
+row shows service icons and any recognized Bluetooth SIG company identifier.
+The device type is a best-effort category inferred from advertised or cached
+services, not a guaranteed product identity. Many devices omit these fields;
+in that case the app shows only the fields the device exposed. Standard names
+follow the [Bluetooth SIG Assigned Numbers](https://www.bluetooth.com/specifications/assigned-numbers/).
+The helper requests Bluetooth access from macOS when scanning first needs it.
+Build and launch it on its own with `task ble:run`.
 
 ## Clipboard history
 

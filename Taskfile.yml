@@ -111,6 +111,28 @@ tasks:
       - sh scripts/bundle-browser.sh
       - open dist/MakiDeskBrowser.app
 
+  ble:build:
+    desc: Build the BLE scanner helper
+    cmds:
+      - swift build --package-path BLE
+
+  ble:bundle:
+    desc: Build and bundle the BLE scanner helper in dist/MakiDeskBLE.app
+    cmds:
+      - sh scripts/bundle-ble.sh
+
+  ble:release:
+    desc: Build and bundle the BLE scanner helper with the release configuration
+    cmds:
+      - sh scripts/bundle-ble.sh release
+
+  ble:run:
+    desc: Launch the bundled BLE scanner
+    deps:
+      - ble:bundle
+    cmds:
+      - open dist/MakiDeskBLE.app
+
   notes:build:
     desc: Build the shared MakiDesk executable used by the Notes helper
     cmds:
@@ -140,11 +162,13 @@ tasks:
       - terminal:release
       - docker:release
       - browser:release
+      - ble:release
     cmds:
       - task: notes:bundle
       - mkdir -p "{{.APP_BUNDLE}}/Contents/MacOS" "{{.APP_BUNDLE}}/Contents/Resources"
       - cp "{{.RELEASE_BIN}}" "{{.APP_BUNDLE}}/Contents/MacOS/{{.APP_NAME}}"
       - cp Resources/Info.plist "{{.APP_BUNDLE}}/Contents/Info.plist"
+      - plutil -extract NSBluetoothAlwaysUsageDescription raw "{{.APP_BUNDLE}}/Contents/Info.plist" >/dev/null
       - cp Resources/AppIcon.icns "{{.APP_BUNDLE}}/Contents/Resources/AppIcon.icns"
       - cp LICENSE THIRD_PARTY_NOTICES.md "{{.APP_BUNDLE}}/Contents/Resources/"
       - mkdir -p "{{.APP_BUNDLE}}/Contents/Applications"
@@ -154,6 +178,9 @@ tasks:
       - cp -R "{{.ROOT_DIR}}/dist/MakiDeskDocker.app" "{{.APP_BUNDLE}}/Contents/Applications/"
       - rm -rf "{{.APP_BUNDLE}}/Contents/Applications/MakiDeskBrowser.app"
       - cp -R "{{.ROOT_DIR}}/dist/MakiDeskBrowser.app" "{{.APP_BUNDLE}}/Contents/Applications/"
+      - rm -rf "{{.APP_BUNDLE}}/Contents/Applications/MakiDeskBLE.app"
+      - cp -R "{{.ROOT_DIR}}/dist/MakiDeskBLE.app" "{{.APP_BUNDLE}}/Contents/Applications/"
+      - plutil -extract NSBluetoothAlwaysUsageDescription raw "{{.APP_BUNDLE}}/Contents/Applications/MakiDeskBLE.app/Contents/Info.plist" >/dev/null
       - rm -rf "{{.APP_BUNDLE}}/Contents/Applications/MakiDeskNotes.app"
       - cp -R "{{.ROOT_DIR}}/dist/MakiDeskNotes.app" "{{.APP_BUNDLE}}/Contents/Applications/"
 
@@ -191,6 +218,7 @@ tasks:
         HELPER="{{.APP_BUNDLE}}/Contents/Applications/MakiDeskTerminal.app"
         DOCKER_HELPER="{{.APP_BUNDLE}}/Contents/Applications/MakiDeskDocker.app"
         BROWSER_HELPER="{{.APP_BUNDLE}}/Contents/Applications/MakiDeskBrowser.app"
+        BLE_HELPER="{{.APP_BUNDLE}}/Contents/Applications/MakiDeskBLE.app"
         NOTES_HELPER="{{.APP_BUNDLE}}/Contents/Applications/MakiDeskNotes.app"
         if security find-identity -p codesigning "$KEYCHAIN" 2>/dev/null | grep -q "$CERT_NAME"; then
           security unlock-keychain -p makidesk "$KEYCHAIN"
@@ -202,6 +230,9 @@ tasks:
           fi
           if [ -d "$BROWSER_HELPER" ]; then
             codesign --force --deep --sign "$CERT_NAME" --keychain "$KEYCHAIN" "$BROWSER_HELPER"
+          fi
+          if [ -d "$BLE_HELPER" ]; then
+            codesign --force --deep --sign "$CERT_NAME" --keychain "$KEYCHAIN" "$BLE_HELPER"
           fi
           if [ -d "$NOTES_HELPER" ]; then
             codesign --force --deep --sign "$CERT_NAME" --keychain "$KEYCHAIN" "$NOTES_HELPER"
@@ -217,6 +248,9 @@ tasks:
           fi
           if [ -d "$BROWSER_HELPER" ]; then
             codesign --force --sign - -r='designated => identifier "com.makidesk.app.browser"' "$BROWSER_HELPER"
+          fi
+          if [ -d "$BLE_HELPER" ]; then
+            codesign --force --sign - -r='designated => identifier "com.makidesk.app.ble"' "$BLE_HELPER"
           fi
           if [ -d "$NOTES_HELPER" ]; then
             codesign --force --sign - -r='designated => identifier "com.makidesk.app.notes"' "$NOTES_HELPER"
@@ -240,6 +274,7 @@ tasks:
       - pkill -x "MakiDeskDocker" || true
       - pkill -x "MakiTerminal" || true
       - pkill -x "MakiDeskBrowser" || true
+      - pkill -x "MakiDeskBLE" || true
       - pkill -x "MakiDeskNotes" || true
       - sleep 1
       - task: open
@@ -280,4 +315,5 @@ tasks:
     cmds:
       - swift package clean
       - swift package --package-path Browser clean
+      - swift package --package-path BLE clean
       - rm -rf "{{.ROOT_DIR}}/dist"
