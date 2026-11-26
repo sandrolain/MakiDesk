@@ -672,8 +672,6 @@ final class WindowPalette {
 
         model.selection = min(max(model.selection, 0), max(0, model.filtered.count - 1))
 
-        if mode == .search { model.focusToken += 1 }
-
         let panel = self.panel ?? makePanel(size: .zero)
         self.panel = panel
         // Compute the geometry first so previews are captured at the right
@@ -685,6 +683,7 @@ final class WindowPalette {
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
         panel.orderFrontRegardless()
+        if mode == .search { requestSearchFocus() }
         // Nothing holds the keyboard in browse mode: the panel is key now, and
         // AppKit would otherwise hand the focus to the search field (T29).
         if mode == .browse { panel.makeFirstResponder(nil) }
@@ -848,9 +847,19 @@ final class WindowPalette {
         model.appSelection = nil
         model.calculationSelected = false
         model.calculation = nil
-        model.focusToken += 1
         loadApplications()
         if let store, let panel { updateLayout(in: panel, store: store, rescan: false) }
+        requestSearchFocus()
+    }
+
+    /// SwiftUI can receive a focus change before this nonactivating panel has
+    /// become key. Publish the request on the next main-loop turn, after the
+    /// panel activation above has had a chance to complete.
+    private func requestSearchFocus() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isVisible, self.model.mode == .search else { return }
+            self.model.focusToken += 1
+        }
     }
 
     /// Loads previews asynchronously off the main thread, delivering each image
