@@ -390,7 +390,15 @@ MakiDesk Browser, the link is shown in a chooser and is not loaded until the
 user selects MakiDesk Browser. Choosing another installed app passes that URL
 to the selected app; no cookies or credentials are copied. Setting the default
 browser is an explicit user action and macOS controls any confirmation. A
-download flow is not implemented yet.
+download begins when WebKit recognizes a download response or an explicit
+download link. WebKit writes files automatically to the user's `~/Downloads`
+folder, using a numbered filename if a file with the suggested name already
+exists. Download names, source URLs, destinations and progress are held in
+memory for the current browser session; MakiDesk does not add them to browser
+tab/history settings or log them. Clearing completed items removes them only
+from the session list; downloaded files remain in `~/Downloads`. Opening a page
+in another installed browser passes only the selected URL to that app; WebKit
+cookies and credentials are not copied.
 
 ## BLE scanner
 

@@ -49,6 +49,8 @@ final class BrowserStore {
     var sessionRevision = 0
     var history: [BrowserHistoryEntry] = []
     var externalOpenRequest: BrowserExternalOpenRequest?
+    var downloads: [BrowserDownload] = []
+    var isDownloadManagerVisible = false
     var siteDataConfirmationTabID: UUID?
     var siteDataConfirmationHost: String? {
         siteDataConfirmationTabID.flatMap { id in tabs.first(where: { $0.id == id })?.url?.host }
@@ -70,6 +72,8 @@ final class BrowserStore {
     @ObservationIgnored private(set) var blockerList: WKContentRuleList?
     @ObservationIgnored private var blockerReady = false
     @ObservationIgnored private var sessions: [UUID: BrowserTabSession] = [:]
+    @ObservationIgnored private var downloadIDs: [ObjectIdentifier: UUID] = [:]
+    @ObservationIgnored private var downloadObjects: [UUID: WKDownload] = [:]
     @ObservationIgnored private var faviconImages: [UUID: Data] = [:]
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var wakeObserver: NSObjectProtocol?
@@ -100,6 +104,8 @@ final class BrowserStore {
         let id = UUID()
         let url: URL
         let apps: [BrowserExternalApp]
+        let title: String
+        let includesMakiDesk: Bool
     }
 
     init(tabStore: BrowserTabStore = BrowserTabStore(),
@@ -244,6 +250,12 @@ final class BrowserStore {
         externalOpenRequest = nil
     }
 
+    func openSelectedURLInOtherBrowser() {
+        guard let url = selectedTab?.url,
+              ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
+        presentExternalURL(url, title: "Open in another browser", includesMakiDesk: false)
+    }
+
     func openExternalURL(in app: BrowserExternalApp) {
         guard let request = externalOpenRequest else { return }
         let configuration = NSWorkspace.OpenConfiguration()
@@ -272,7 +284,9 @@ final class BrowserStore {
         try await NSWorkspace.shared.setDefaultApplication(at: appURL, toOpenURLsWithScheme: "https")
     }
 
-    private func presentExternalURL(_ url: URL) {
+    private func presentExternalURL(_ url: URL,
+                                   title: String = "Open link",
+                                   includesMakiDesk: Bool = true) {
         let apps = NSWorkspace.shared.urlsForApplications(toOpen: url).compactMap { appURL -> BrowserExternalApp? in
             let bundle = Bundle(url: appURL)
             guard appURL.standardizedFileURL != Bundle.main.bundleURL.standardizedFileURL,
@@ -287,8 +301,117 @@ final class BrowserStore {
         }
         externalOpenRequest = BrowserExternalOpenRequest(
             url: url,
-            apps: BrowserExternalAppOrdering.ordered(apps, lastUsed: settings.externalAppLastUsed)
+            apps: BrowserExternalAppOrdering.ordered(apps, lastUsed: settings.externalAppLastUsed),
+            title: title,
+            includesMakiDesk: includesMakiDesk
         )
+    }
+
+    func sessionDidStartDownload(_ download: WKDownload, session: BrowserTabSession) {
+        guard sessions[session.tabID] === session else { download.cancel(nil); return }
+        let key = ObjectIdentifier(download)
+        let id = UUID()
+        downloadIDs[key] = id
+        downloadObjects[id] = download
+        let filename = download.originalRequest?.url?.lastPathComponent
+        downloads.insert(BrowserDownload(id: id,
+                                         sourceURL: download.originalRequest?.url,
+                                         filename: filename?.isEmpty == false ? filename! : "Download",
+                                         destination: nil,
+                                         status: .preparing,
+                                         fractionCompleted: 0,
+                                         startedAt: Date()), at: 0)
+        navigationFailures.removeValue(forKey: session.tabID)
+        if loadingTabID == session.tabID { loadingTabID = nil }
+        if selectedTabID == session.tabID { errorText = nil }
+        isDownloadManagerVisible = true
+    }
+
+    func sessionDidSuggestDownloadFilename(_ download: WKDownload,
+                                           filename: String,
+                                           destination: URL,
+                                           session: BrowserTabSession) {
+        updateDownload(download, session: session) { item in
+            item.filename = filename
+            item.destination = destination
+            item.status = .downloading
+        }
+    }
+
+    func sessionDidUpdateDownloadProgress(_ download: WKDownload,
+                                          fractionCompleted: Double,
+                                          session: BrowserTabSession) {
+        updateDownload(download, session: session) {
+            $0.fractionCompleted = min(1, max(0, fractionCompleted))
+        }
+    }
+
+    func sessionDidFinishDownload(_ download: WKDownload, session: BrowserTabSession) {
+        updateDownload(download, session: session) {
+            $0.status = .finished
+            $0.fractionCompleted = 1
+        }
+        removeDownloadTracking(for: download)
+    }
+
+    func sessionDidFailDownload(_ download: WKDownload,
+                                error: Error,
+                                session: BrowserTabSession) {
+        updateDownload(download, session: session) { $0.status = .failed(error.localizedDescription) }
+        removeDownloadTracking(for: download)
+    }
+
+    func sessionDidCancelDownload(_ download: WKDownload, session: BrowserTabSession) {
+        updateDownload(download, session: session) {
+            $0.status = .cancelled
+        }
+        removeDownloadTracking(for: download)
+    }
+
+    func cancelDownload(id: UUID) {
+        guard let download = downloadObjects[id] else { return }
+        if let session = sessions.values.first(where: { $0.ownsDownload(download) }) {
+            session.cancelDownload(download)
+        } else {
+            removeDownloadTracking(for: download)
+            updateDownloadState(id: id, to: .cancelled)
+            download.cancel(nil)
+        }
+    }
+
+    private func updateDownloadState(id: UUID, to status: BrowserDownload.Status) {
+        guard let index = downloads.firstIndex(where: { $0.id == id }) else { return }
+        downloads[index].status = status
+    }
+
+    private func removeDownloadTracking(for download: WKDownload) {
+        let key = ObjectIdentifier(download)
+        if let id = downloadIDs.removeValue(forKey: key) {
+            downloadObjects.removeValue(forKey: id)
+        }
+    }
+
+    private func updateDownload(_ download: WKDownload,
+                                session: BrowserTabSession,
+                                update: (inout BrowserDownload) -> Void) {
+        guard sessions[session.tabID] === session,
+              let id = downloadIDs[ObjectIdentifier(download)],
+              let index = downloads.firstIndex(where: { $0.id == id }) else { return }
+        update(&downloads[index])
+    }
+
+    func revealDownload(_ download: BrowserDownload) {
+        guard let destination = download.destination else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([destination])
+    }
+
+    func openDownloadedFile(_ download: BrowserDownload) {
+        guard let destination = download.destination else { return }
+        NSWorkspace.shared.open(destination)
+    }
+
+    func clearCompletedDownloads() {
+        downloads.removeAll { $0.status == .finished }
     }
 
     // MARK: - Derived state

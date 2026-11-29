@@ -1061,7 +1061,8 @@ browser without touching MakiDesk.
   The **System** palette follows macOS appearance. Web pages keep their own
   colors and styles.
 - **Left column.** A narrow vertical rail holds the browser icons: back,
-  forward, reload/stop, address, new tab, pin, summary, blocker and settings.
+  forward, reload/stop, address, copy URL, open in another browser, downloads,
+  new tab, pin, summary, blocker and settings.
   The resizable column beside it holds the tabs. The compact button reduces it
   to favicons only, with 34-point favicon tiles matching the toolbar buttons,
   centered with the same 7-point side inset as the icon rail. Both columns have
@@ -1071,6 +1072,17 @@ browser without touching MakiDesk.
   size, tab-sidebar width, compact mode and browser feature switches are
   restored when the browser reopens; the expanded sidebar width is retained
   while compact mode is active.
+- **Open in another browser.** The app icon beside Copy URL opens a chooser for
+  installed apps that handle the current web address. Selecting one passes it
+  the current URL; the page is not loaded with that app until you choose it.
+- **Downloads.** WebKit downloads, including links marked for download and file
+  responses, appear in **Downloads** on the left rail and save automatically
+  in `~/Downloads`. If a name already exists, MakiDesk adds a number instead of
+  replacing the file. The manager shows download progress, completion and
+  errors, with **Cancel** for active downloads; completed files can be opened or
+  revealed in Finder. **Clear Completed** removes finished items from the
+  session list without deleting their files. The list is kept for the current
+  browser session.
 - **Vertical tabs.** Tabs are ordered by the last time they were used (most
   recent first). Each row shows the favicon, the title and the time since the
   last use, rounded to five minutes. The row background is tinted with the

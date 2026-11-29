@@ -21,6 +21,9 @@ struct BrowserRootView: View {
         .sheet(item: $store.externalOpenRequest, onDismiss: store.finishExternalOpenRequest) { request in
             ExternalLinkChooser(store: store, request: request)
         }
+        .sheet(isPresented: $store.isDownloadManagerVisible) {
+            BrowserDownloadManager(store: store)
+        }
         .confirmationDialog("Clear website data?",
                             isPresented: Binding(
                                 get: { store.siteDataConfirmationTabID != nil },
@@ -168,20 +171,23 @@ private struct ExternalLinkChooser: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Open link")
+            Text(request.title)
                 .font(.system(size: 16, weight: .semibold))
             Text(request.url.absoluteString)
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(store.theme.subtext)
                 .textSelection(.enabled)
                 .lineLimit(2)
-            Text("Open with MakiDesk or another app")
+            Text(request.includesMakiDesk
+                 ? "Open with MakiDesk or another app"
+                 : "Choose an installed browser")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(store.theme.subtext)
-            Button {
-                store.openExternalURLInBrowser()
-                dismiss()
-            } label: {
+            if request.includesMakiDesk {
+                Button {
+                    store.openExternalURLInBrowser()
+                    dismiss()
+                } label: {
                 VStack(spacing: 8) {
                     Image(nsImage: NSWorkspace.shared.icon(forFile: Bundle.main.bundleURL.path))
                         .resizable()
@@ -194,15 +200,16 @@ private struct ExternalLinkChooser: View {
                         .frame(maxWidth: .infinity)
                 }
                 .frame(maxWidth: .infinity, minHeight: 90)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .help("Open link in MakiDesk Browser")
+                .accessibilityLabel("Open link in MakiDesk Browser")
+                .disabled(!store.isStarted)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .help("Open link in MakiDesk Browser")
-            .accessibilityLabel("Open link in MakiDesk Browser")
-            .disabled(!store.isStarted)
             if !request.apps.isEmpty {
                 Divider()
-                Text("Open with another app")
+                Text(request.includesMakiDesk ? "Open with another app" : "Select a browser")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(store.theme.subtext)
                 ScrollView {
@@ -341,6 +348,13 @@ private struct BrowserIconRail: View {
                 store.copyURL()
             }
             .disabled(store.selectedTab?.url == nil)
+            icon("arrow.up.forward.app", id: "other-browser", help: "Open current page in another browser") {
+                store.openSelectedURLInOtherBrowser()
+            }
+            .disabled(store.selectedTab?.url == nil)
+            icon("arrow.down.circle", id: "downloads", help: "Downloads") {
+                store.isDownloadManagerVisible = true
+            }
             icon("magnifyingglass", id: "find", help: "Find in Page (⌘F)",
                  isActive: store.isFindVisible) {
                 store.showFind()
@@ -433,6 +447,91 @@ private struct BrowserIconRail: View {
         .accessibilityLabel(help)
         .help(help)
         .onHover { hovering = $0 ? id : (hovering == id ? nil : hovering) }
+    }
+}
+
+private struct BrowserDownloadManager: View {
+    @Bindable var store: BrowserStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Downloads")
+                    .font(.system(size: 18, weight: .semibold))
+                Spacer()
+                Button("Clear Completed") { store.clearCompletedDownloads() }
+                    .disabled(store.downloads.contains(where: { $0.status == .finished }) == false)
+                Button("Done") { store.isDownloadManagerVisible = false }
+                    .keyboardShortcut(.defaultAction)
+            }
+            if store.downloads.isEmpty {
+                ContentUnavailableView("No Downloads", systemImage: "arrow.down.circle",
+                                       description: Text("Files you download will appear here."))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List(store.downloads) { download in
+                    HStack(spacing: 12) {
+                        Image(systemName: download.status == .finished
+                              ? "doc.fill" : "arrow.down.document")
+                            .font(.system(size: 18))
+                            .foregroundStyle(store.theme.accent)
+                            .frame(width: 28)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(download.filename).lineLimit(1)
+                            Text(downloadStatus(download.status))
+                                .font(.caption)
+                                .foregroundStyle(store.theme.subtext)
+                            if download.status == .downloading {
+                                ProgressView(value: download.fractionCompleted)
+                                    .tint(store.theme.accent)
+                                    .frame(maxWidth: .infinity)
+                                Text("\(Int(download.fractionCompleted * 100))%")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(store.theme.subtext)
+                            }
+                            if case let .failed(message) = download.status {
+                                Text(message)
+                                    .font(.caption2)
+                                    .foregroundStyle(store.theme.subtext)
+                                    .lineLimit(2)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .layoutPriority(1)
+                        Spacer()
+                        if download.status == .preparing || download.status == .downloading {
+                            Button("Cancel") { store.cancelDownload(id: download.id) }
+                                .buttonStyle(.bordered)
+                        }
+                        if download.status == .finished {
+                            Button("Show in Finder") { store.revealDownload(download) }
+                                .buttonStyle(.bordered)
+                            Button("Open") { store.openDownloadedFile(download) }
+                                .buttonStyle(.borderedProminent)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .listStyle(.inset)
+            }
+        }
+        .padding(18)
+        .frame(minWidth: 560, minHeight: 360)
+        .background(store.theme.background)
+        .foregroundStyle(store.theme.text)
+        .tint(store.theme.accent)
+        .preferredColorScheme(store.theme.preferredColorScheme)
+    }
+
+    private func downloadStatus(_ status: BrowserDownload.Status) -> String {
+        switch status {
+        case .preparing: return "Starting…"
+        case .downloading: return "Downloading…"
+        case .finished: return "Downloaded"
+        case .cancelled: return "Cancelled"
+        case .failed: return "Download failed"
+        }
     }
 }
 

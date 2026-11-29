@@ -60,8 +60,9 @@ and certificate failures get a dedicated recovery screen. Its chrome follows
 the selected MakiDesk palette, while web pages keep their own styles. The
 address bar appears only when asked (`⌘L`) and suggests local history, open tabs,
 direct addresses and search actions navigable with
-↑/↓, and a rail button copies the current page URL. MakiDesk has no built-in
-password manager; Apple Passwords autofill is not available in the current
+↑/↓. The rail can copy the current URL, open it in a selected installed browser,
+and manage downloads with automatic saving to `~/Downloads`, progress, and open/reveal actions. MakiDesk
+has no built-in password manager; Apple Passwords autofill is not available in the current
 local build. Blocking is on by default and can be turned off for one site or one tab;
 page summaries can use Apple Intelligence or a local Ollama model with a
 configurable language and length, or open the page URL in ChatGPT. It is WebKit,

@@ -1,5 +1,23 @@
 import Foundation
 
+struct BrowserDownload: Identifiable, Equatable {
+    enum Status: Equatable {
+        case preparing
+        case downloading
+        case finished
+        case cancelled
+        case failed(String)
+    }
+
+    let id: UUID
+    let sourceURL: URL?
+    var filename: String
+    var destination: URL?
+    var status: Status
+    var fractionCompleted: Double
+    var startedAt: Date
+}
+
 struct BrowserNavigationFailure: Equatable {
     enum Kind: Equatable {
         case offline

@@ -777,8 +777,10 @@ current before publishing a failure, so an older request cannot cover a newer
 page.
 
 The left column is an icon rail plus a resizable tab column in an `HSplitView`;
-the rail holds navigation, address, new tab, pin, summary, blocker, compact-mode
-and settings.
+the rail holds navigation, address, copy URL, external-browser chooser,
+download-manager presentation, new tab, pin, summary, blocker, compact-mode
+and settings. The external-browser chooser reuses the incoming-link app
+selection and passes the current URL to the chosen HTTP/HTTPS handler.
 The address overlay is a SwiftUI view shown only on `⌘L` or on the link icon; it
 takes the keyboard, returns it to the web view on Esc, and never reserves layout
 space above the web view. Up/down move through local history suggestions and
@@ -845,6 +847,20 @@ only after selection, so partial queries are not sent to a provider while typing
 Navigation failures replace the WebKit view with a typed recovery screen.
 WebKit's cancelled-navigation error is ignored so the Stop action does not look
 like a failure.
+
+`BrowserTabSession` converts a navigation action with an HTML download
+attribute, or a response WebKit cannot display, into `WKDownload`. It retains
+active download objects and acts as their delegate. Each download presents an
+automatic destination in `~/Downloads`, creating that folder if needed and
+reserving a collision-free filename. A bounded main-run-loop timer publishes
+download progress to the main-actor `BrowserStore`; the session-only manager
+can reveal or open completed files and clear completed entries without deleting
+the files. Active entries can cancel their `WKDownload`; cancellation removes
+the session's progress tracking and prevents a pending destination callback
+from starting the transfer. Download navigation failures are suppressed for the converted
+download so a file response does not replace the current page with an error
+screen. Closing a tab cancels its active downloads; closing the browser ends
+the in-memory download list.
 
 Tabs, pin state, last use, favicon colour, blocker exceptions and the address
 history are written atomically to `browser-tabs.json`, `browser-settings.json`
