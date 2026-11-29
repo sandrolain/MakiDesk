@@ -14,9 +14,9 @@
 **The Mac desktop, under control.** MakiDesk is a native menu-bar app for macOS
 26+ that arranges the windows you already have — no fake canvas, no second
 desktop. Tiling that adapts to what you are reading, saved window groups, a live
-switcher, notes with syntax highlighting, clipboard history, a drag shelf and
-configurable command dropzones, all in one place. No MakiDesk account or cloud
-service, and no telemetry.
+switcher, notes with syntax highlighting, clipboard history, QR code creation
+and reading, a drag shelf and configurable command dropzones, all in one place.
+No MakiDesk account or cloud service, and no telemetry.
 
 <p align="center">
   <img src="docs/assets/notes.png" alt="MakiDesk Notes app with a searchable list and syntax highlighting" width="90%">
@@ -173,6 +173,14 @@ exceed the limit), no duplicates, a bounded image budget, and password
 fields/secure input are skipped. Pin an entry
 to keep it across *Clear*; pins are in memory too. The panel will not even open
 while secure input is active.
+
+### QR codes, locally
+
+Create a QR code from text or a URL, choose high-contrast colors and square or
+rounded modules, then copy the PNG or save it. Read QR codes from a clipboard
+image or a file you choose; results stay on the Mac, and links open only when you
+click **Open Link…**. Find **QR Code…** in the menu bar or type `qr code` in the
+Command Box.
 
 ### Text from the screen
 

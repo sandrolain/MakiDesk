@@ -38,6 +38,7 @@ enum CommandAction: Equatable {
     case timer
     case dismissNotices
     case recognizeCopiedImage
+    case openQRCode
     case openPorts
     /// Keep the utility bar open, or let it retreat again (F1).
     case pinUtilityBar
@@ -81,6 +82,7 @@ enum CommandCatalog {
         // Panels
         entry("notes", "Open MakiDesk Notes", .shortcut(.openNotes)),
         entry("clipboard", "Open the clipboard history", .shortcut(.clipboardHistory)),
+        entry("qr code", "Create or read a QR code", .openQRCode),
         entry("shelf", "Open the shelf", .shortcut(.toggleShelf)),
         entry("switcher", "Open the window switcher", .shortcut(.switchWindows)),
         entry("search", "Search windows and applications", .shortcut(.searchWindows)),

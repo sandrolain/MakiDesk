@@ -23,6 +23,7 @@ through Accessibility.
 - [Browser](#browser)
 - [BLE scanner](#ble-scanner)
 - [Clipboard history](#clipboard-history)
+- [QR codes](#qr-codes)
 - [Shelf](#shelf)
 - [Dropzones](#dropzones)
 - [Screenshots](#screenshots)
@@ -621,7 +622,7 @@ written in words. It is the menu and the shortcuts, typed:
 | `layout grid` / `spiral` / `suggested` / `content` | Lay out every window in view |
 | `group 3`, `add group 3` | Recall a group, or put the front window in it |
 | `leave group`, `everything back`, `undo`, `focus selection` | The focus commands |
-| `notes`, `clipboard`, `shelf`, `switcher`, `search`, `checklist` | Open a panel |
+| `notes`, `clipboard`, `qr code`, `shelf`, `switcher`, `search`, `checklist` | Open a panel |
 | `settings`, `shortcuts`, `screenshots`, `screenshot`, `capture window`, `capture screen`, `record`, `ocr`, `measure`, `colour` | The app commands |
 | `minimap`, `focus border`, `focus dim`, `peek`, `clear peek` | Presentation |
 | `utility bar`, `bar show`, `bar hide`, `bar pin` | Open, close or pin the utility bar |
@@ -1268,6 +1269,30 @@ disappears when MakiDesk quits.
   recorded, and the panel does not open while secure input is active.
 - Pasting into another app uses Accessibility and a synthetic `⌘V`. Without the
   permission the item is still put on the clipboard and a HUD tells you.
+
+## QR codes
+
+Choose **QR Code…** in the menu bar or type `qr code` in the Command Box. The
+window has **Create** and **Read** modes.
+
+- **Create** accepts text or a URL, then generates a QR image with the selected
+  error-correction level. The foreground and background colors can be changed,
+  and **Rounded modules** selects the softer matrix style. Black on white is the
+  default. MakiDesk requires at least 4.5:1 luminance contrast before generating
+  a custom color combination. This is a contrast heuristic, not a guarantee that
+  every scanner will read every color pair. **Copy PNG** puts the image on the
+  clipboard; **Save…** writes a PNG where you choose. After changing the text or
+  style, the last preview remains visible as a reference, while copying and
+  saving stay disabled until you generate the updated code. The **Generate QR
+  Code** button stays available in a fixed footer while the form scrolls.
+- **Read** scans an image from the clipboard or a file you choose. Vision looks
+  for QR codes locally and shows every result it finds. Copy a result, or choose
+  **Open Link…** for an HTTP or HTTPS address; links are never opened
+  automatically.
+- The entered text, decoded content and image are kept in memory until MakiDesk
+  quits. Nothing is uploaded or saved unless you explicitly save the generated
+  PNG. Reading an image needs no Camera, Screen Recording or Accessibility
+  permission.
 
 ## Shelf
 

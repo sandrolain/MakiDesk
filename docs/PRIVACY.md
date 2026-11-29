@@ -110,6 +110,11 @@ identity asks again. A Developer ID-signed public release behaves best here.
   budget, and are dropped when images are turned off or the app quits. When you
   ask for its text, the same bytes are downscaled in memory for Vision. Neither
   path writes the image to disk.
+- **QR content**, only when you open the QR Code window: entered text is encoded
+  locally with Core Image; a clipboard image or a file you choose is decoded
+  locally with Vision. The text, image and results stay in memory. They are not
+  logged or uploaded; only **Save…** writes the generated PNG to the location
+  you choose. Opening a decoded HTTP(S) link is always an explicit action.
 - **Listening TCP ports and process names**, only when the Ports window is opened
   or refreshed: read locally with `lsof`, kept in memory for the list, and never
   logged or sent anywhere. Terminate sends `SIGTERM` to the chosen process.

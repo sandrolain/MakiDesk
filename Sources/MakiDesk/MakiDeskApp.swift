@@ -105,6 +105,9 @@ struct MakiDeskApp: App {
             menuButton("Clipboard History", keys: shortcutKeys(.clipboardHistory), icon: "doc.on.clipboard") {
                 ClipboardController.shared.toggle()
             }
+            menuButton("QR Code…", icon: "qrcode") {
+                QRCodeWindowController.shared.show()
+            }
             menuButton("Shelf", keys: shortcutKeys(.toggleShelf), icon: "tray.and.arrow.down") {
                 ShelfController.shared.toggle()
             }
