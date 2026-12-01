@@ -77,6 +77,15 @@ never draws a separate desktop or mirrors their content as a workspace.
 | `NotesSyntax.swift`, `NotesGrammarQueries.swift`                                                                | Syntax configuration, captures, colours, highlighter.                                                                                                                   |
 | `ClipboardHistory.swift`, `ClipboardPanel.swift`                                                                | In-memory text and image history, pasteboard poll, image budget and pins, picker.                                                                                       |
 | `QRCodeTool.swift`                                                                                              | Core Image QR generation with contrast-checked colors and rounded style, Vision QR reading, image clipboard/file input and themed utility window.                         |
+| `ColorSampler.swift`, `ColorSamplerHistoryEditor.swift`                                                        | Screen point sampling and sRGB conversion, configured-format clipboard copy, and a session-only recent-color editor that reuses the clipboard-format setting.             |
+
+QR foreground and background controls use the ColorSelector Swift package with
+alpha disabled; the existing contrast check and generation invalidation stay
+owned by `QRCodeToolModel`. The color sampler retains up to 12 distinct recent
+values in memory for the current process. The Settings editor binds one draft
+to ColorSelector; copying the draft uses the existing output-format preference
+and adds the result to that session list. Neither the sample list nor edits are
+written to disk.
 | `ShelfController.swift`, `ShelfShake.swift`                                                                     | Drag shelf, file promises, Quick Look, drag out, shake detector.                                                                                                        |
 | `ScreenshotLibrary.swift`                                                                                       | Screenshot inventory, Quick Look, native file drags, configurable grid, sorting, date groups and file operations.                                                       |
 | `MarkupModel.swift`                                                                                             | Pure screenshot markup: arrow, rectangle, pen, highlighter, text label and pixel mosaic, rendered into pixels for both the preview and the saved file.                  |

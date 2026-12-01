@@ -1,5 +1,7 @@
 import AppKit
 import CoreGraphics
+import Observation
+import SwiftUI
 
 /// One colour sampled from the screen, in sRGB (T36).
 ///
@@ -32,6 +34,14 @@ struct SampledColor: Equatable, Sendable {
         context.interpolationQuality = .medium
         context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         self.init(red: pixel[0], green: pixel[1], blue: pixel[2], alpha: pixel[3])
+    }
+
+    init?(color: Color) {
+        guard let converted = NSColor(color).usingColorSpace(.sRGB) else { return nil }
+        self.init(red: UInt8((converted.redComponent * 255).rounded()),
+                  green: UInt8((converted.greenComponent * 255).rounded()),
+                  blue: UInt8((converted.blueComponent * 255).rounded()),
+                  alpha: UInt8((converted.alphaComponent * 255).rounded()))
     }
 
     var hex: String { String(format: "#%02X%02X%02X", red, green, blue) }
@@ -261,7 +271,14 @@ enum ColorClipboardFormat: String, CaseIterable, Identifiable, Sendable {
 /// The colour picker command (T36): one click with the shared selector in point
 /// mode, then the pixel is decoded, copied in the chosen format and shown in a
 /// notice. The image never leaves the process and is not written to disk.
+struct RecentSampledColor: Identifiable, Equatable, Sendable {
+    let id: UUID
+    var color: SampledColor
+    let sampledAt: Date
+}
+
 @MainActor
+@Observable
 final class ColorSamplerController {
     enum Feedback: Equatable {
         case copied(SampledColor)
@@ -276,16 +293,17 @@ final class ColorSamplerController {
     static let shared = ColorSamplerController()
     nonisolated static let formatDefaultsKey = SettingsKey.colorPickerFormat.rawValue
 
-    private let selectPoint: PointSelector
-    private let pasteboard: NSPasteboard
-    private let format: () -> ColorClipboardFormat
-    private let feedback: FeedbackHandler
+    @ObservationIgnored private let selectPoint: PointSelector
+    @ObservationIgnored private let pasteboard: NSPasteboard
+    @ObservationIgnored private let format: () -> ColorClipboardFormat
+    @ObservationIgnored private let feedback: FeedbackHandler
+    private(set) var recentColors: [RecentSampledColor] = []
 
     /// Bumped on every accepted request; a completion whose generation no
     /// longer matches is discarded instead of overwriting a newer result.
-    private var generation: UInt64 = 0
-    private var task: Task<Void, Never>?
-    private var isSampling = false
+    @ObservationIgnored private var generation: UInt64 = 0
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var isSampling = false
 
     init(selectPoint: @escaping PointSelector = {
              try await ScreenRegionSelector.shared.select(mode: .point)
@@ -327,10 +345,11 @@ final class ColorSamplerController {
                     self.publish(.failed("The pixel could not be read."), generation: generation)
                     return
                 }
-                guard self.copy(self.format().string(for: color)) else {
+                guard self.writeToPasteboard(self.format().string(for: color)) else {
                     self.publish(.failed("The colour could not be copied."), generation: generation)
                     return
                 }
+                self.remember(color)
                 self.publish(.copied(color), generation: generation)
             } catch is CancellationError {
                 // Superseded by a newer request: stay quiet.
@@ -350,7 +369,33 @@ final class ColorSamplerController {
         Settings.value(.colorPickerFormat, in: defaults) ?? .hex
     }
 
-    private func copy(_ text: String) -> Bool {
+    func copyEditedColor(_ color: Color) {
+        guard let sampled = SampledColor(color: color) else {
+            feedback(.failed("The edited colour could not be read."))
+            return
+        }
+        guard writeToPasteboard(format().string(for: sampled)) else {
+            feedback(.failed("The colour could not be copied."))
+            return
+        }
+        remember(sampled)
+        feedback(.copied(sampled))
+    }
+
+    func clearRecentColors() {
+        recentColors.removeAll()
+    }
+
+    private func remember(_ color: SampledColor) {
+        let previous = recentColors.first { $0.color.hex == color.hex }
+        var updated = recentColors.filter { $0.color.hex != color.hex }
+        updated.insert(RecentSampledColor(id: previous?.id ?? UUID(),
+                                          color: color,
+                                          sampledAt: Date()), at: 0)
+        recentColors = Array(updated.prefix(12))
+    }
+
+    private func writeToPasteboard(_ text: String) -> Bool {
         pasteboard.clearContents()
         return pasteboard.setString(text, forType: .string)
     }

@@ -15,7 +15,8 @@
 26+ that arranges the windows you already have — no fake canvas, no second
 desktop. Tiling that adapts to what you are reading, saved window groups, a live
 switcher, notes with syntax highlighting, clipboard history, QR code creation
-and reading, a drag shelf and configurable command dropzones, all in one place.
+and reading, a screen colour picker with an editable recent palette, a drag
+shelf and configurable command dropzones, all in one place.
 No MakiDesk account or cloud service, and no telemetry.
 
 <p align="center">

@@ -13,6 +13,7 @@ let appDependencies: [Target.Dependency] = [
     .product(name: "TreeSitterTypeScript", package: "tree-sitter-typescript"),
     .product(name: "TreeSitterHTML", package: "tree-sitter-html"),
     .product(name: "TreeSitterCSS", package: "tree-sitter-css"),
+    .product(name: "ColorSelector", package: "ColorSelector"),
     "GrammarScanners"
 ]
 
@@ -33,7 +34,8 @@ let package = Package(
         .package(url: "https://github.com/tree-sitter/tree-sitter-javascript", from: "0.20.0"),
         .package(url: "https://github.com/tree-sitter/tree-sitter-typescript", from: "0.20.0"),
         .package(url: "https://github.com/tree-sitter/tree-sitter-html", from: "0.20.0"),
-        .package(url: "https://github.com/tree-sitter/tree-sitter-css", from: "0.20.0")
+        .package(url: "https://github.com/tree-sitter/tree-sitter-css", from: "0.20.0"),
+        .package(url: "https://github.com/jaywcjlove/ColorSelector.git", revision: "d73937d4c68894170001f331ce991ccaeffa73b5")
     ],
     targets: [
         .executableTarget(

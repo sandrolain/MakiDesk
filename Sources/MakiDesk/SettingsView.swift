@@ -1220,7 +1220,8 @@ struct SettingsView: View {
                     Picker("Copy as", selection: $colorFormat) {
                         ForEach(ColorClipboardFormat.allCases) { Text($0.title).tag($0) }
                     }
-                    caption("⌃⌥⇧E opens a loupe and copies the colour under the click; Esc cancels. Values are converted to sRGB. The clipboard history keeps a copy when it is on.")
+                    ColorSamplerHistoryEditor(controller: ColorSamplerController.shared)
+                    caption("⌃⌥⇧E opens a loupe and copies the colour under the click; Esc cancels. Values are converted to sRGB. Edit a recent colour and choose Copy to add it to the session palette and clipboard. The palette clears when MakiDesk quits; clipboard history keeps copied values when it is on.")
                 }
                 SettingsSection("Measure") {
                     Picker("Units", selection: Binding(

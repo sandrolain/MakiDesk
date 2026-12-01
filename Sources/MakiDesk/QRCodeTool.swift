@@ -1,6 +1,7 @@
 import AppKit
 import CoreImage
 import CoreImage.CIFilterBuiltins
+import ColorSelector
 import ImageIO
 import Observation
 import SwiftUI
@@ -437,6 +438,20 @@ private struct QRCodeToolView: View {
 
     private var theme: PaletteTheme { store.theme }
 
+    private var foregroundColorSelection: Binding<Color?> {
+        Binding(
+            get: { model.foregroundColor },
+            set: { if let color = $0 { model.foregroundColor = color } }
+        )
+    }
+
+    private var backgroundColorSelection: Binding<Color?> {
+        Binding(
+            get: { model.backgroundColor },
+            set: { if let color = $0 { model.backgroundColor = color } }
+        )
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             header
@@ -565,17 +580,15 @@ private struct QRCodeToolView: View {
                 }
                 GridRow {
                     settingLabel("QR color")
-                    ColorPicker("QR foreground color", selection: $model.foregroundColor,
-                                supportsOpacity: false)
-                        .labelsHidden()
+                    ColorSelector("QR foreground color", selection: foregroundColorSelection)
+                        .showsAlpha(false)
                         .accessibilityLabel("QR foreground color")
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 GridRow {
                     settingLabel("Background")
-                    ColorPicker("Background color", selection: $model.backgroundColor,
-                                supportsOpacity: false)
-                        .labelsHidden()
+                    ColorSelector("Background color", selection: backgroundColorSelection)
+                        .showsAlpha(false)
                         .accessibilityLabel("QR background color")
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }

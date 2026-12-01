@@ -29,7 +29,7 @@ macOS privacy permissions only for the features that need them:
 | **Apple Intelligence** | Rewriting notes uses the on-device model only: no network, no account, no content in logs. |
 | **Bluetooth** | The separate BLE scanner discovers nearby BLE advertisements after you press Scan and connects to a selected peripheral only after you request service discovery. |
 | **Ollama (Notes)** | When selected, note text is sent to the local Ollama server at `127.0.0.1:11434` for rewriting. MakiDesk does not send it to a cloud service. |
-| **Screen Recording** | Live window previews, the content measure used by the suggested/content-weighted layouts, the area selected for text recognition, the annotated captures and screen recordings (T40). A recording can include the system's own sound; the microphone is never used. |
+| **Screen Recording** | Live window previews, the content measure used by the suggested/content-weighted layouts, the area selected for text recognition, the colour picker loupe, the annotated captures and screen recordings (T40). A recording can include the system's own sound; the microphone is never used. |
 
 When drag-from-anywhere is enabled, MakiDesk temporarily changes the macOS
 Option-drag tiling preference to prevent two window managers from handling the
@@ -110,6 +110,12 @@ identity asks again. A Developer ID-signed public release behaves best here.
   budget, and are dropped when images are turned off or the app quits. When you
   ask for its text, the same bytes are downscaled in memory for Vision. Neither
   path writes the image to disk.
+- **A colour-picker point sample**, only after you invoke the picker: the loupe
+  reads a small screen capture in memory, converts the selected pixel to sRGB
+  and copies its value. The editor keeps at most 12 recent sampled or edited
+  values in memory until MakiDesk quits; it stores no screenshot and writes no
+  colour history to disk. If clipboard history is enabled, copied colour strings are
+  also retained there under its existing settings.
 - **QR content**, only when you open the QR Code window: entered text is encoded
   locally with Core Image; a clipboard image or a file you choose is decoded
   locally with Vision. The text, image and results stay in memory. They are not

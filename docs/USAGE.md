@@ -1288,11 +1288,12 @@ Choose **QR Code…** in the menu bar or type `qr code` in the Command Box. The
 window has **Create** and **Read** modes.
 
 - **Create** accepts text or a URL, then generates a QR image with the selected
-  error-correction level. The foreground and background colors can be changed,
-  and **Rounded modules** selects the softer matrix style. Black on white is the
-  default. MakiDesk requires at least 4.5:1 luminance contrast before generating
-  a custom color combination. This is a contrast heuristic, not a guarantee that
-  every scanner will read every color pair. **Copy PNG** puts the image on the
+  error-correction level. The foreground and background colors can be changed
+  with the custom color selector; transparency is disabled. **Rounded modules**
+  selects the softer matrix style. Black on white is the default. MakiDesk
+  requires at least 4.5:1 luminance contrast before generating a custom color
+  combination. This is a contrast heuristic, not a guarantee that every scanner
+  will read every color pair. **Copy PNG** puts the image on the
   clipboard; **Save…** writes a PNG where you choose. After changing the text or
   style, the last preview remains visible as a reference, while copying and
   saving stay disabled until you generate the updated code. The **Generate QR
@@ -1571,9 +1572,13 @@ that colour in the chosen format and the notice shows hex, RGB and alpha.
 Point mode is a click, not a selection: dragging only moves the loupe, and a
 rectangle is never drawn.
 
-- **Settings ▸ Panels ▸ Colour picker** chooses the format copied: `#RRGGBB`,
+- **Settings ▸ Panels ▸ Tools ▸ Colour picker** chooses the format copied: `#RRGGBB`,
   `#RRGGBBAA`, `rgb(r, g, b)`, `rgba(r, g, b, a)`, `hsl(h, s%, l%)`,
   `hsla(h, s%, l%, a)`, or an `NSColor` snippet for Swift.
+- The same settings section shows the last 12 recent colours for this session.
+  Select one, edit it with the colour selector and choose **Copy** to copy the
+  edited value in the selected format. **Clear samples** clears only this
+  session palette. Samples are not saved to disk.
 - Values are converted to sRGB, so they match other colour tools; a display
   that is not colour-calibrated can still show a different colour from another
   one.

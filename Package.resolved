@@ -1,6 +1,15 @@
 {
   "pins" : [
     {
+      "identity" : "colorselector",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/jaywcjlove/ColorSelector.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "d73937d4c68894170001f331ce991ccaeffa73b5"
+      }
+    },
+    {
       "identity" : "swifttreesitter",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ChimeHQ/SwiftTreeSitter",
