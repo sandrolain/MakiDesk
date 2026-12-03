@@ -10,12 +10,21 @@ public enum TmuxSession {
     private static let maximumEnumeratedSessions = 512
     private static let maximumStatusRetries = 5
 
-    public struct UnattachedSession: Equatable, Sendable, Identifiable {
+    public struct Session: Equatable, Sendable, Identifiable {
         /// Stable tmux target (for example `$3`), safe even when a name has shell syntax.
         public let target: String
         public let name: String
+        public let clientCount: Int
         public var id: String { target }
+
+        public init(target: String, name: String, clientCount: Int = 0) {
+            self.target = target
+            self.name = name
+            self.clientCount = clientCount
+        }
     }
+
+    public typealias UnattachedSession = Session
 
     private static let statusLock = NSLock()
     private static let statusQueue = DispatchQueue(label: "com.makidesk.terminal.tmux-status",
@@ -41,10 +50,11 @@ public enum TmuxSession {
         return directory
     }
 
-    /// Returns sessions without attached clients. Call away from the main queue.
-    public static func unattachedSessions(
+    /// Returns every session, including sessions with clients attached elsewhere.
+    /// Call away from the main queue.
+    public static func sessions(
         executable: URL? = executableURL()
-    ) -> Result<[UnattachedSession], TmuxCommandFailure> {
+    ) -> Result<[Session], TmuxCommandFailure> {
         guard let executable else { return .failure(.executableUnavailable) }
         switch TmuxProcessRunner.run(
             executable: executable,
@@ -56,24 +66,36 @@ public enum TmuxSession {
             guard let text = String(data: data, encoding: .utf8) else {
                 return .failure(.invalidOutput)
             }
-            var sessions: [UnattachedSession] = []
+            var sessions: [Session] = []
             for line in text.split(whereSeparator: \.isNewline) {
                 let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
-                guard fields.count == 3, fields[2] == "0" || fields[2] == "1" else {
+                guard fields.count == 3, let clientCount = Int(fields[2]), clientCount >= 0 else {
                     return .failure(.invalidOutput)
                 }
-                if fields[2] == "0" {
-                    sessions.append(UnattachedSession(target: String(fields[0]),
-                                                      name: String(fields[1])))
-                    guard sessions.count <= maximumEnumeratedSessions else {
-                        return .failure(.tooManySessions)
-                    }
+                sessions.append(Session(target: String(fields[0]),
+                                        name: String(fields[1]),
+                                        clientCount: clientCount))
+                guard sessions.count <= maximumEnumeratedSessions else {
+                    return .failure(.tooManySessions)
                 }
             }
             return .success(sessions)
         case let .failure(.commandFailed(_, diagnostic))
             where TmuxProcessRunner.isNoServerDiagnostic(diagnostic):
             return .success([])
+        case let .failure(error):
+            return .failure(error)
+        }
+    }
+
+    /// Compatibility helper for callers that specifically need sessions with
+    /// no clients. New workspace discovery should use `sessions` instead.
+    public static func unattachedSessions(
+        executable: URL? = executableURL()
+    ) -> Result<[Session], TmuxCommandFailure> {
+        switch sessions(executable: executable) {
+        case let .success(sessions):
+            return .success(sessions.filter { $0.clientCount == 0 })
         case let .failure(error):
             return .failure(error)
         }

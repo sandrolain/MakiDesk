@@ -310,9 +310,10 @@ visible. Click a terminal notice to return to its pane; move a
 focused split into its own workspace without stopping it. `⌘N` opens a new note
 in MakiDesk Notes, and the sidebar gear opens Terminal settings. The workspace list marks
 tmux sessions separately from ordinary shells, and a right sidebar can show the
-focused pane's Git changes as an expandable path tree. Unattached tmux sessions
-can be attached into new workspaces, and the status-bar preference applies to
-managed or attached sessions. VoiceOver reads the pane
+tmux sessions outside the saved workspaces are offered as new workspaces at
+startup; any session, including one attached elsewhere, can be added from the
+sidebar. The status-bar preference applies to managed or attached sessions.
+VoiceOver reads the pane
 as a text area and dictation inserts at the cursor. The helper is embedded in
 the app bundle.
 

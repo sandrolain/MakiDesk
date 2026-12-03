@@ -331,6 +331,8 @@ final class TerminalWindowController: NSWindowController,
     private var windowFrameRevision: UInt64 = 0
     private var workspaces: [TerminalWorkspace] = []
     private var recoveryGeneration: UInt64 = 0
+    private var pendingUnassociatedTmuxSessions: [TmuxSession.Session] = []
+    private var isUnassociatedTmuxPromptPresented = false
     private var selected = 0
     private var nextWorkspaceNumber = 1
     private var paneViews: [PaneID: TerminalPaneHostView] = [:]
@@ -736,50 +738,122 @@ final class TerminalWindowController: NSWindowController,
                 }
                 let knownPaneIDs = Set(self.workspaces.flatMap(\.paneIDs))
                 let orphaned = sessions.filter { knownPaneIDs.contains($0.paneID) == false }
-                guard orphaned.isEmpty == false else { return }
-                let groups = Dictionary(grouping: orphaned) {
-                    $0.workspaceID ?? $0.paneID.raw
+                if orphaned.isEmpty == false {
+                    let groups = Dictionary(grouping: orphaned) {
+                        $0.workspaceID ?? $0.paneID.raw
+                    }
+                    var firstRecoveredIndex: Int?
+                    for groupID in groups.keys.sorted(by: { $0.uuidString < $1.uuidString }) {
+                        guard let panes = groups[groupID]?.sorted(by: {
+                            $0.paneID.description < $1.paneID.description
+                        }), panes.isEmpty == false else { continue }
+                        let workspaceID = panes.first?.workspaceID ?? groupID
+                        var index = self.workspaces.firstIndex(where: { $0.id == workspaceID })
+                        if index == nil {
+                            let first = panes[0].paneID
+                            self.workspaces.append(TerminalWorkspace(
+                                id: workspaceID,
+                                title: "Recovered Terminal",
+                                firstPane: first
+                            ))
+                            index = self.workspaces.count - 1
+                            firstRecoveredIndex = firstRecoveredIndex ?? index
+                        }
+                        guard let index else { continue }
+                        for record in panes where self.workspaces[index].contains(record.paneID) == false {
+                            var workspace = self.workspaces[index]
+                            guard workspace.split(workspace.focusedPane,
+                                                   orientation: .sideBySide,
+                                                   newPane: record.paneID) != nil else { continue }
+                            self.workspaces[index] = workspace
+                        }
+                        for record in panes {
+                            self.workspaces[index].setCommand(
+                                TmuxSession.command(for: record.paneID,
+                                                    environment: ["MAKIDESK_TERMINAL": "1",
+                                                                  "MAKIDESK_WORKSPACE_ID": workspaceID.uuidString]),
+                                for: record.paneID
+                            )
+                        }
+                    }
+                    if let firstRecoveredIndex { self.selected = firstRecoveredIndex }
+                    self.reloadSidebar()
+                    self.rebuildContent()
+                    self.scheduleSave()
                 }
-                var firstRecoveredIndex: Int?
-                for groupID in groups.keys.sorted(by: { $0.uuidString < $1.uuidString }) {
-                    guard let panes = groups[groupID]?.sorted(by: {
-                        $0.paneID.description < $1.paneID.description
-                    }), panes.isEmpty == false else { continue }
-                    let workspaceID = panes.first?.workspaceID ?? groupID
-                    var index = self.workspaces.firstIndex(where: { $0.id == workspaceID })
-                    if index == nil {
-                        let first = panes[0].paneID
-                        self.workspaces.append(TerminalWorkspace(
-                            id: workspaceID,
-                            title: "Recovered Terminal",
-                            firstPane: first
-                        ))
-                        index = self.workspaces.count - 1
-                        firstRecoveredIndex = firstRecoveredIndex ?? index
-                    }
-                    guard let index else { continue }
-                    for record in panes where self.workspaces[index].contains(record.paneID) == false {
-                        var workspace = self.workspaces[index]
-                        guard workspace.split(workspace.focusedPane,
-                                               orientation: .sideBySide,
-                                               newPane: record.paneID) != nil else { continue }
-                        self.workspaces[index] = workspace
-                    }
-                    for record in panes {
-                        self.workspaces[index].setCommand(
-                            TmuxSession.command(for: record.paneID,
-                                                environment: ["MAKIDESK_TERMINAL": "1",
-                                                              "MAKIDESK_WORKSPACE_ID": workspaceID.uuidString]),
-                            for: record.paneID
-                        )
-                    }
+                self.discoverUnassociatedTmuxSessions()
+            }
+        }
+    }
+
+    private func discoverUnassociatedTmuxSessions() {
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let result = TmuxSession.sessions()
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                let sessions: [TmuxSession.Session]
+                switch result {
+                case let .success(found):
+                    sessions = found
+                case let .failure(error):
+                    self.recordPersistenceWarning(
+                        "Could not check for unassociated tmux sessions: \(error.userMessage)."
+                    )
+                    return
                 }
-                if let firstRecoveredIndex { self.selected = firstRecoveredIndex }
+                self.pendingUnassociatedTmuxSessions = sessions.filter {
+                    self.associatedTmuxTargets.contains($0.target) == false
+                }
+                self.presentUnassociatedTmuxSessionsIfNeeded()
+            }
+        }
+    }
+
+    private func presentUnassociatedTmuxSessionsIfNeeded() {
+        guard isUnassociatedTmuxPromptPresented == false,
+              pendingUnassociatedTmuxSessions.isEmpty == false,
+              let window, window.isVisible,
+              window.attachedSheet == nil else { return }
+        let sessions = pendingUnassociatedTmuxSessions
+        pendingUnassociatedTmuxSessions = []
+        let names = sessions.prefix(8).map { "• \($0.name)" }.joined(separator: "\n")
+        let remainder = sessions.count > 8 ? "\n• and \(sessions.count - 8) more" : ""
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = "Unassociated tmux sessions found"
+        alert.informativeText = "These sessions are not in a Terminal workspace:\n\(names)\(remainder)\n\nAdd them as workspaces? Sessions already open elsewhere will stay connected there too."
+        alert.addButton(withTitle: "Add as Workspaces")
+        alert.addButton(withTitle: "Later")
+        isUnassociatedTmuxPromptPresented = true
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard let self else { return }
+            self.isUnassociatedTmuxPromptPresented = false
+            if response == .alertFirstButtonReturn {
+                sessions.forEach(self.addTmuxSessionAsWorkspace)
+                self.selected = max(0, self.workspaces.count - 1)
                 self.reloadSidebar()
                 self.rebuildContent()
                 self.scheduleSave()
             }
         }
+    }
+
+    private func addTmuxSessionAsWorkspace(_ session: TmuxSession.Session) {
+        guard let executable = TmuxSession.executableURL()?.path else { return }
+        let id = UUID()
+        var workspace = TerminalWorkspace(id: id, title: "tmux · \(session.name)")
+        let escapedTarget = "'\(session.target.replacingOccurrences(of: "'", with: "'\\''"))'"
+        workspace.setCommand("exec \(executable) attach-session -t \(escapedTarget)",
+                             for: workspace.focusedPane)
+        workspaces.append(workspace)
+    }
+
+    private var associatedTmuxTargets: Set<String> {
+        Set(workspaces.flatMap { workspace in
+            workspace.paneIDs.compactMap {
+                workspace.command(for: $0).flatMap(TmuxSession.target(in:))
+            }
+        })
     }
 
     private func persistentPaneCommand(for pane: PaneID,
@@ -895,6 +969,7 @@ final class TerminalWindowController: NSWindowController,
         isPersistenceWarningPresented = true
         alert.beginSheetModal(for: window) { [weak self] _ in
             self?.isPersistenceWarningPresented = false
+            self?.presentUnassociatedTmuxSessionsIfNeeded()
         }
     }
 
@@ -992,8 +1067,8 @@ final class TerminalWindowController: NSWindowController,
         tmuxItem.isEnabled = hasTmux
         menu.addItem(tmuxItem)
         if hasTmux {
-            let attachItem = NSMenuItem(title: "Attach Unattached tmux Session…",
-                                        action: #selector(showUnattachedTmuxSessions(_:)),
+            let attachItem = NSMenuItem(title: "Attach tmux Session…",
+                                        action: #selector(showTmuxSessions(_:)),
                                         keyEquivalent: "")
             attachItem.target = self
             attachItem.representedObject = sender
@@ -1017,22 +1092,27 @@ final class TerminalWindowController: NSWindowController,
                    in: sender)
     }
 
-    @objc private func showUnattachedTmuxSessions(_ sender: NSMenuItem) {
+    @objc private func showTmuxSessions(_ sender: NSMenuItem) {
         guard let button = sender.representedObject as? NSButton else { return }
         DispatchQueue.global(qos: .userInitiated).async { [weak self, weak button] in
-            let result = TmuxSession.unattachedSessions()
+            let result = TmuxSession.sessions()
             DispatchQueue.main.async {
                 guard let self, let button else { return }
                 let menu = NSMenu()
                 switch result {
-                case let .success(sessions) where sessions.isEmpty:
-                    let empty = NSMenuItem(title: "No unattached tmux sessions",
+                case let .success(found) where found.allSatisfy({
+                    self.associatedTmuxTargets.contains($0.target)
+                }):
+                    let empty = NSMenuItem(title: "No unassociated tmux sessions",
                                            action: nil, keyEquivalent: "")
                     empty.isEnabled = false
                     menu.addItem(empty)
-                case let .success(sessions):
-                    for session in sessions {
-                        let item = NSMenuItem(title: session.name,
+                case let .success(found):
+                    for session in found where self.associatedTmuxTargets.contains(session.target) == false {
+                        let title = session.clientCount > 0
+                            ? "\(session.name) · attached (\(session.clientCount))"
+                            : session.name
+                        let item = NSMenuItem(title: title,
                                               action: #selector(self.attachTmuxSession(_:)),
                                               keyEquivalent: "")
                         item.target = self
@@ -1055,14 +1135,8 @@ final class TerminalWindowController: NSWindowController,
     }
 
     @objc private func attachTmuxSession(_ sender: NSMenuItem) {
-        guard let session = sender.representedObject as? TmuxSession.UnattachedSession,
-              let executable = TmuxSession.executableURL()?.path else { return }
-        let id = UUID()
-        var workspace = TerminalWorkspace(id: id, title: "tmux · \(session.name)")
-        let escapedTarget = "'\(session.target.replacingOccurrences(of: "'", with: "'\\''"))'"
-        workspace.setCommand("exec \(executable) attach-session -t \(escapedTarget)",
-                             for: workspace.focusedPane)
-        workspaces.append(workspace)
+        guard let session = sender.representedObject as? TmuxSession.Session else { return }
+        addTmuxSessionAsWorkspace(session)
         selected = workspaces.count - 1
         reloadSidebar()
         rebuildContent()
@@ -2037,6 +2111,7 @@ final class TerminalWindowController: NSWindowController,
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
+        presentUnassociatedTmuxSessionsIfNeeded()
         setGitWindowVisible(window?.isVisible == true)
         clearAttention(for: selected)
         if workspaces.indices.contains(selected) {

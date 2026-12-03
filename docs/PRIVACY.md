@@ -247,6 +247,11 @@ When tmux is installed, the helper starts a local tmux client and the separate
 tmux server owns each shell and its child processes. Quitting or crashing the
 helper detaches those clients; closing a pane explicitly ends its managed tmux
 session. tmux keeps its own runtime state outside MakiDesk's workspace file.
+At startup and from the workspace add menu, the helper reads local tmux session
+IDs, names and attached-client counts to find sessions without a workspace and
+offer to attach them. This inventory stays in memory; adding a session stores
+its tmux target in the normal workspace layout. Attaching creates another local
+tmux client and does not disconnect existing clients.
 The optional Git sidebar runs the local `git` executable for the focused
 terminal's working directory and reads repository root and changed-path/status
 metadata only. It does not read file contents or save the result; it is hidden

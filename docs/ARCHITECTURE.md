@@ -496,9 +496,12 @@ At startup, a worker lists managed pane sessions and recovers any pane id not
 present in the saved layout, covering a crash before the debounced layout
 write. The session environment carries the workspace id so agent hooks retain
 their destination during that recovery.
-The workspace list marks tmux-backed panes separately, and its + menu can
-enumerate unattached tmux sessions by stable session ID and attach them into a
-new workspace without wrapping the command in a second managed session.
+The workspace list marks tmux-backed panes separately. Startup enumerates all
+tmux sessions after recovering managed pane sessions, compares stable session
+IDs with the workspace commands, and offers unassociated sessions as new
+workspaces. The + menu can enumerate unassociated sessions and attach one,
+including a session already attached elsewhere, without wrapping it in a
+second managed session.
 Terminal settings control tmux's status line on managed and attached sessions;
 the option is session-wide and therefore shared with other tmux clients. tmux
 commands run through a bounded process runner; session enumeration returns

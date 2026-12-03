@@ -747,6 +747,8 @@ it running, so its shells keep working.
   helper also discovers and restores managed tmux sessions missing from the
   saved layout. Without tmux, shells still relaunch from their
   saved directory and command, but live process state cannot be recovered.
+  Other tmux sessions are detected at startup; Terminal offers to add any
+  session that is not already represented by a workspace.
   Scrollback for ordinary shells is not saved; tmux retains its own history.
 - **Quake.** `⌃⌥Q` drops a scratch terminal from the top of the screen; the
   same key hides it. It appears on the display under the pointer, spans that
@@ -843,10 +845,11 @@ it running, so its shells keep working.
   `MAKIDESK_TERMINAL=1` and `MAKIDESK_WORKSPACE_ID`. The item is disabled and
   says so when tmux is not installed (`brew install tmux`).
 - **tmux sessions and Git changes.** Each workspace row labels its focused
-  pane as `MUX` or `SH`. The **+** menu can list sessions without an attached
-  client and attach one as a new workspace. An empty list is reported
-  separately from a tmux error. Use the connected-nodes button in the
-  workspace sidebar to show or hide Git changes for the focused pane. The
+  pane as `MUX` or `SH`. The **+** menu lists tmux sessions not already in a
+  workspace and can attach one as a new workspace, including a session already
+  attached in another terminal. Sessions with clients show their attached
+  count. An empty list is reported separately from a tmux error. Use the
+  connected-nodes button in the workspace sidebar to show or hide Git changes for the focused pane. The
   panel shows changed and untracked paths in an expandable file tree, refreshes every
   five seconds while open, and uses the live tmux pane directory when available.
   It follows the Terminal theme; drag its divider to resize it. Added and
