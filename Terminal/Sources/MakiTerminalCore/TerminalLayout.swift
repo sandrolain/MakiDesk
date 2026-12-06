@@ -5,7 +5,7 @@ import MakiShared
 /// one was selected. Directories ride along per pane so a restore can start
 /// each shell where it was.
 public struct TerminalLayout: Codable, Equatable, Sendable {
-    public static let currentVersion = 1
+    public static let currentVersion = 2
 
     public var version: Int
     public var workspaces: [TerminalWorkspace]
@@ -22,7 +22,7 @@ public struct TerminalLayout: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         version = try container.decodeIfPresent(Int.self, forKey: .version)
-            ?? TerminalLayout.currentVersion
+            ?? 1
         workspaces = try container.decodeIfPresent([TerminalWorkspace].self,
                                                    forKey: .workspaces) ?? []
         selectedIndex = try container.decodeIfPresent(Int.self, forKey: .selectedIndex) ?? 0

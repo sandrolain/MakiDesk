@@ -156,6 +156,13 @@ identity asks again. A Developer ID-signed public release behaves best here.
   conversation logs. The snapshot stays in Terminal memory. Refreshes stop when
   the window is hidden; the app-server may contact Codex services to answer the
   documented account requests.
+- **GitHub Copilot usage**, only when the MakiDesk Terminal window is visible
+  or you press its refresh button: the locally authenticated `gh` CLI requests
+  your GitHub login and the current month's user-level premium-request and
+  AI-credit billing reports from GitHub. MakiDesk does not read or store GitHub
+  credentials; the login and report contents stay in helper memory and are not
+  saved. Refreshes stop when the window is hidden. Organization-managed billing
+  is not included in this user-level report.
 
 ## What is stored
 
@@ -171,7 +178,7 @@ All paths are under your user account:
 | Notes helper theme | `…/MakiDesk/notes-theme.json`: the selected palette id shared with the Notes app | Until the theme changes or the file is deleted |
 | Checklist items | `…/MakiDesk/checklist.json` | Until you delete them; a factory reset leaves them |
 | Utility bar buttons | `…/MakiDesk/utility-bar.json`: button ids, shown or not, optional titles and symbols | Until you delete them or reset |
-| Terminal layout | `…/MakiDesk/Terminal/workspaces.json`: workspace titles, split tree, selection, zoomed pane, last directory and launch command per pane | Until you delete it; a factory reset does not remove it |
+| Terminal layout | `…/MakiDesk/Terminal/workspaces.json`: workspace titles, split tree, selection, zoomed pane, last directory, launch command and typed tmux socket/session reference per pane, including session creation time and server PID/start time for explicitly attached sessions | Until you delete it; a factory reset does not remove it |
 | Terminal window frame | `…/MakiDesk/Terminal/window.json`: the helper's main window position and size | Until you delete it; a factory reset does not remove it |
 | Terminal settings and theme | `…/MakiDesk/Terminal/settings.json` (font, cursor, scrollback, selection copy, pointer hiding, shell command, quake height, SSH profiles, tmux status bar visibility) and `theme.json` (colours) | Until you delete them |
 | Terminal pasted images | `…/MakiDesk/Terminal/pasted-images/paste-*.png`: an image you pasted into a terminal pane, as its own PNG | Until a week old or beyond the newest 100, pruned at helper launch and after each paste |
@@ -243,22 +250,33 @@ switch off removes only the handlers that call `makidesk hook`; the backup is
 yours to keep or delete. Codex additionally asks you to review and trust new
 hooks once (with `/hooks`) before it runs them.
 
-When tmux is installed, the helper starts a local tmux client and the separate
-tmux server owns each shell and its child processes. Quitting or crashing the
-helper detaches those clients; closing a pane explicitly ends its managed tmux
-session. tmux keeps its own runtime state outside MakiDesk's workspace file.
+When tmux is installed, new MakiDesk sessions use a separate local tmux server
+selected by a named socket; existing saved sessions and sessions attached
+explicitly continue using the default local server. The managed server uses
+tmux's `/dev/null` config and sets persistence options without changing the
+default server. Quitting, crashing, or closing a pane detaches the client;
+ending a managed session is a separate confirmed action. tmux keeps its runtime
+state outside MakiDesk's workspace file. `workspaces.json` stores each pane's
+socket, target and typed session reference. Managed sessions carry a random
+reference UUID in their tmux environment; the helper compares it before
+reconnecting or ending the session. Terminal output and full environment
+contents are not persisted.
 At startup and from the workspace add menu, the helper reads local tmux session
-IDs, names and attached-client counts to find sessions without a workspace and
-offer to attach them. This inventory stays in memory; adding a session stores
-its tmux target in the normal workspace layout. Attaching creates another local
-tmux client and does not disconnect existing clients.
+IDs, names, creation times, server PID/start time and attached-client counts to
+find sessions without a workspace and offer to attach them. This inventory
+stays in memory; adding a session stores its typed identity in the normal
+workspace layout. Reconnect checks that identity in the tmux server command; if
+the saved identity is missing or changed, the pane asks the user to select the
+session again. Attaching creates another local tmux client and does not
+disconnect existing clients.
 The optional Git sidebar runs the local `git` executable for the focused
 terminal's working directory and reads repository root and changed-path/status
 metadata only. It does not read file contents or save the result; it is hidden
 when the directory is outside a Git repository.
-The tmux status-bar preference also applies to externally attached sessions;
-tmux stores that setting per session, so other clients of the same session see
-the same change.
+The tmux status-bar preference sets the global `status` option only on
+MakiDesk's dedicated tmux server and updates its current sessions. Other clients
+connected to those sessions see the change; the personal server is not changed.
+MakiDesk's server uses a 10,000-line tmux history limit per session.
 Without tmux the helper starts the login shell directly, so its processes end
 with the helper. macOS attributes what the shell reads or connects to (shell
 startup files, tools it launches, `ssh`) to the helper or tmux server, not to

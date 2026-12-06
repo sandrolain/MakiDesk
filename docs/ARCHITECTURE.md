@@ -489,24 +489,47 @@ files remain read-only, and persistence errors are surfaced in the helper.
 When tmux is available, every pane command is wrapped in a stable per-pane
 `new-session -A` command, including default shells and configured SSH/Docker
 commands. Legacy saved pane commands are wrapped during restore and persisted;
-already-managed tmux commands keep their session name. Closing a pane or
-workspace explicitly kills its managed tmux session, while helper termination
-only frees Ghostty surfaces and leaves tmux sessions available for reattach.
-At startup, a worker lists managed pane sessions and recovers any pane id not
+already-managed tmux commands keep their session name. New MakiDesk sessions
+use a dedicated `makidesk-terminal` socket and `/dev/null` config, while
+explicitly attached sessions and older saved commands remain on the default
+socket. Closing a pane or workspace detaches its client; the + menu has a
+separate confirmed action to end the focused managed session. Helper
+termination frees Ghostty surfaces but leaves tmux sessions available for
+reattach. Restored dedicated commands use `attach-session` and do not replay
+their original startup command when the session is missing. At startup, a
+worker lists per-pane sessions on both sockets and recovers any pane id not
 present in the saved layout, covering a crash before the debounced layout
 write. The session environment carries the workspace id so agent hooks retain
-their destination during that recovery.
-The workspace list marks tmux-backed panes separately. Startup enumerates all
-tmux sessions after recovering managed pane sessions, compares stable session
-IDs with the workspace commands, and offers unassociated sessions as new
+their destination during that recovery. Each pane also stores a typed socket,
+target and session reference in the version 2 layout. New managed sessions
+carry a random reference UUID in their tmux environment; the restore command
+checks it before attaching and refuses to create a replacement session.
+The workspace list marks tmux-backed panes separately. Startup enumerates the
+default tmux server after recovering managed pane sessions, compares session
+names with the workspace commands, and offers unassociated sessions as new
 workspaces. The + menu can enumerate unassociated sessions and attach one,
 including a session already attached elsewhere, without wrapping it in a
-second managed session.
-Terminal settings control tmux's status line on managed and attached sessions;
-the option is session-wide and therefore shared with other tmux clients. tmux
-commands run through a bounded process runner; session enumeration returns
-errors separately from an empty list, and status-bar retries are timed and
-revision-checked. The optional Git sidebar runs `git rev-parse` and porcelain
+second managed session. External session references include tmux session ID,
+creation time, server PID and start time. Reconnect compares that snapshot in
+the same server command that attaches; if the identity is missing or changed,
+the pane falls back to a shell with a prompt to select the session again. A
+separate **MakiDesk tmux Sessions** menu enumerates
+the dedicated server with attached-client counts. Reconnect and termination
+commands carry the per-session UUID; detaching removes only the matching
+MakiDesk pane client and preserves the session for other clients.
+Terminal settings set tmux's global `status` option only on the dedicated
+MakiDesk server and apply the chosen value to its sessions, including existing
+session-local overrides. Explicitly attached sessions on the default server
+keep their existing options. Managed termination checks the session UUID and
+runs the conditional kill in one tmux server command. Layout decoding drops
+typed tmux references whose pane IDs are no longer in the split tree. The
+managed server also disables `exit-unattached` and `destroy-unattached`; its `/dev/null` config prevents
+personal tmux startup files from changing that policy. Managed session history
+is capped at 10,000 lines per pane. Future sessions inherit the respective
+server defaults; clients attached to an affected session see the same line.
+tmux commands run through a bounded process
+runner; session enumeration returns errors separately from an empty list, and
+status-bar retries are timed and revision-checked. The optional Git sidebar runs `git rev-parse` and porcelain
 status for the focused pane's working directory on a worker queue; it renders an expandable path tree and
 shows an explanatory empty state when the directory is outside a repository. While visible it refreshes
 every five seconds and stops its timer when the window is hidden. Collapsing the
@@ -628,8 +651,8 @@ notices include workspace and pane ids so their HUD action can select and focus
 the originating target. The helper sidebar also renders the selected
 workspace's current agent state below its workspace list.
 
-The sidebar's separate Codex account card is global to the helper, not attached
-to a workspace. `CodexAccountUsageReader` starts one owned `codex app-server
+The sidebar's AI account card is global to the helper, not attached to a
+workspace. `CodexAccountUsageReader` starts one owned `codex app-server
 --stdio` child on demand, negotiates `initialize`/`initialized`, and requests
 only `account/rateLimits/read` and `account/usage/read` from the [documented
 app-server protocol](https://learn.chatgpt.com/docs/app-server). It declines unsupported
@@ -639,7 +662,14 @@ times out and terminates only its own process. `CodexAccountUsageParser` in
 account-wide token summary. The helper retains the last snapshot in memory;
 refresh begins on visibility and repeats every five minutes only while the main
 window is visible. Hiding the window cancels the timer and active request, and
-generation checks discard late responses.
+generation checks discard late responses. `GitHubCopilotUsageReader` uses the
+locally authenticated `gh` CLI for the current user's billing identity and
+current-month Copilot premium-request and AI-credit reports. It does not read
+or store GitHub credentials. Each CLI process has a timeout and output bound;
+refreshes coalesce, stop when the window hides, and publish only for the current
+generation. `CopilotAccountUsageParser` retains only aggregate counts in helper
+memory; organization-managed billing requires organization access and is outside
+this user-level reader.
 
 `TerminalController`, `DockerController` and `BrowserActivationObserver` watch
 `NSWorkspace.didActivateApplicationNotification`. While any helper is

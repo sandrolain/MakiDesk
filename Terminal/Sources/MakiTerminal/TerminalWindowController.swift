@@ -2,6 +2,7 @@ import AppKit
 import GhosttyKit
 import MakiShared
 import MakiTerminalCore
+import QuartzCore
 
 /// One terminal pane and its focus border (F1).
 final class TerminalPaneHostView: NSView {
@@ -388,16 +389,32 @@ final class TerminalWindowController: NSWindowController,
     private let tableView = NSTableView()
     private let closeButton = NSButton()
     private let agentStatusLabel = NSTextField(labelWithString: "No active agent")
-    private let codexUsageHeader = NSTextField(labelWithString: "Codex account")
-    private let codexUsageDetails = NSTextField(labelWithString: "Usage is not available yet")
+    private let codexUsageHeader = NSTextField(labelWithString: "AI account usage")
     private let codexUsageUpdated = NSTextField(labelWithString: "Not updated")
     private let codexRefreshButton = NSButton()
     private let codexUsageStack = NSStackView()
+    private let codexUsageRows = NSStackView()
+    private let copilotUsageRows = NSStackView()
+    private let codexSectionHeader = NSTextField(labelWithString: "Codex")
+    private let copilotSectionHeader = NSTextField(labelWithString: "GitHub Copilot")
+    private let copilotPeriodLabel = NSTextField(labelWithString: "This month")
+    private let usageSectionDivider = NSView()
+    private let usageHeaderIcon = NSImageView()
     private let codexUsageReader: AccountUsageProvider = CodexAccountUsageReader()
+    private let copilotUsageReader: CopilotUsageProvider = GitHubCopilotUsageReader()
     private var codexUsage: CodexAccountUsage?
     private var codexUsageError: String?
+    private var copilotUsage: CopilotAccountUsage?
+    private var copilotUsageError: String?
     private var codexUsageTimer: Timer?
     private var codexUsageLifecycle = CodexUsageRefreshLifecycle()
+    private var usageRefreshGeneration: UInt64?
+    private var pendingUsageRefreshes: Set<UsageRefreshProvider> = []
+
+    private enum UsageRefreshProvider: Hashable {
+        case codex
+        case copilot
+    }
 
     /// The sidebar's own drag type: a foreign string drop is ignored.
     private static let workspaceDragType = NSPasteboard.PasteboardType(
@@ -453,6 +470,7 @@ final class TerminalWindowController: NSWindowController,
         buildInterface()
         applyUITheme()
         restoreOrCreate()
+        applyTmuxStatusPreference()
         if savedWindowState?.gitSidebarVisible == true {
             gitSidebarVisible = true
             gitSidebarTitle.stringValue = "Git changes"
@@ -550,38 +568,69 @@ final class TerminalWindowController: NSWindowController,
         codexUsageStack.translatesAutoresizingMaskIntoConstraints = false
         codexUsageStack.orientation = .vertical
         codexUsageStack.alignment = .leading
-        codexUsageStack.spacing = 3
-        codexUsageStack.edgeInsets = NSEdgeInsets(top: 6, left: 11, bottom: 6, right: 8)
+        codexUsageStack.spacing = 7
+        codexUsageStack.edgeInsets = NSEdgeInsets(top: 9, left: 10, bottom: 8, right: 10)
         codexUsageStack.wantsLayer = true
-        codexUsageStack.layer?.cornerRadius = 7
+        codexUsageStack.layer?.cornerRadius = 9
+        codexUsageStack.layer?.borderWidth = 0.7
+
+        usageHeaderIcon.image = NSImage(systemSymbolName: "chart.bar.xaxis",
+                                        accessibilityDescription: "AI usage")
+        usageHeaderIcon.symbolConfiguration = .init(pointSize: 11, weight: .semibold)
+        usageHeaderIcon.imageScaling = .scaleProportionallyDown
 
         codexUsageHeader.font = .systemFont(ofSize: 11, weight: .semibold)
         let usageTopRow = NSStackView()
         usageTopRow.orientation = .horizontal
         usageTopRow.alignment = .centerY
-        usageTopRow.spacing = 4
-        codexRefreshButton.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: "Refresh Codex usage")
+        usageTopRow.spacing = 6
+        codexRefreshButton.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: "Refresh AI account usage")
         codexRefreshButton.isBordered = false
         codexRefreshButton.bezelStyle = .inline
         codexRefreshButton.target = self
         codexRefreshButton.action = #selector(refreshCodexUsageAction(_:))
-        codexRefreshButton.toolTip = "Refresh Codex usage"
+        codexRefreshButton.toolTip = "Refresh Codex and GitHub Copilot usage"
+        usageTopRow.addArrangedSubview(usageHeaderIcon)
         usageTopRow.addArrangedSubview(codexUsageHeader)
         usageTopRow.addArrangedSubview(NSView())
         usageTopRow.addArrangedSubview(codexRefreshButton)
 
-        codexUsageDetails.font = .monospacedDigitSystemFont(ofSize: 10, weight: .regular)
-        codexUsageDetails.textColor = .secondaryLabelColor
-        codexUsageDetails.maximumNumberOfLines = 7
-        codexUsageDetails.lineBreakMode = .byWordWrapping
-        codexUsageDetails.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        codexSectionHeader.font = .systemFont(ofSize: 10, weight: .semibold)
+        copilotSectionHeader.font = .systemFont(ofSize: 10, weight: .semibold)
+        copilotPeriodLabel.font = .systemFont(ofSize: 9, weight: .regular)
+        for stack in [codexUsageRows, copilotUsageRows] {
+            stack.orientation = .vertical
+            stack.alignment = .leading
+            stack.spacing = 4
+        }
+        let codexSection = NSStackView(views: [codexSectionHeader, codexUsageRows])
+        codexSection.orientation = .vertical
+        codexSection.alignment = .leading
+        codexSection.spacing = 4
+        codexUsageRows.widthAnchor.constraint(equalTo: codexSection.widthAnchor).isActive = true
+        let copilotHeading = NSStackView(views: [copilotSectionHeader, NSView(), copilotPeriodLabel])
+        copilotHeading.orientation = .horizontal
+        copilotHeading.alignment = .centerY
+        copilotHeading.spacing = 4
+        let copilotSection = NSStackView(views: [copilotHeading, copilotUsageRows])
+        copilotSection.orientation = .vertical
+        copilotSection.alignment = .leading
+        copilotSection.spacing = 4
+        copilotHeading.widthAnchor.constraint(equalTo: copilotSection.widthAnchor).isActive = true
+        copilotUsageRows.widthAnchor.constraint(equalTo: copilotSection.widthAnchor).isActive = true
+        usageSectionDivider.wantsLayer = true
+        usageSectionDivider.heightAnchor.constraint(equalToConstant: 1).isActive = true
+
         codexUsageUpdated.font = .systemFont(ofSize: 9)
-        codexUsageUpdated.textColor = .tertiaryLabelColor
         codexUsageStack.addArrangedSubview(usageTopRow)
-        codexUsageStack.addArrangedSubview(codexUsageDetails)
+        codexUsageStack.addArrangedSubview(codexSection)
+        codexUsageStack.addArrangedSubview(usageSectionDivider)
+        codexUsageStack.addArrangedSubview(copilotSection)
         codexUsageStack.addArrangedSubview(codexUsageUpdated)
-        for view in [usageTopRow, codexUsageDetails, codexUsageUpdated] {
-            view.widthAnchor.constraint(equalTo: codexUsageStack.widthAnchor, constant: -19).isActive = true
+        for view in [usageTopRow, codexSection, usageSectionDivider,
+                     copilotSection, codexUsageUpdated] {
+            view.widthAnchor.constraint(equalTo: codexUsageStack.widthAnchor,
+                                        constant: -20).isActive = true
         }
         sidebar.addSubview(codexUsageStack)
 
@@ -695,12 +744,50 @@ final class TerminalWindowController: NSWindowController,
             newWorkspace()
             return
         }
-        var didMigrateCommands = false
+        var didMigrateCommands = snapshot.layout.version < TerminalLayout.currentVersion
         workspaces = restored.map { savedWorkspace in
             var workspace = savedWorkspace
             for pane in workspace.paneIDs {
                 let savedCommand = workspace.command(for: pane)
-                if let savedCommand, TmuxSession.isAttachCommand(savedCommand) { continue }
+                if let savedCommand {
+                    if TmuxSession.isSessionReselectionRequiredCommand(savedCommand) {
+                        continue
+                    }
+                    if TmuxSession.isAttachCommand(savedCommand) {
+                        if let restoreCommand = TmuxSession.restoreCommand(from: savedCommand) {
+                            if restoreCommand != savedCommand {
+                                workspace.setCommand(restoreCommand, for: pane)
+                                if let reference = savedWorkspace.tmuxReference(for: pane) {
+                                    workspace.setTmuxReference(reference, for: pane)
+                                }
+                                didMigrateCommands = true
+                            }
+                            continue
+                        }
+                        if let reference = workspace.tmuxReference(for: pane),
+                           reference.socketName == nil,
+                           reference.hasVerifiableExternalIdentity {
+                            let restoreCommand = TmuxSession.attachCommand(
+                                target: reference.target,
+                                sessionCreated: reference.sessionCreated,
+                                serverPID: reference.serverPID,
+                                serverStartTime: reference.serverStartTime
+                            )
+                            if restoreCommand != savedCommand {
+                                workspace.setCommand(restoreCommand, for: pane)
+                                workspace.setTmuxReference(reference, for: pane)
+                                didMigrateCommands = true
+                            }
+                            continue
+                        }
+                        workspace.setCommand(
+                            TmuxSession.sessionReselectionRequiredCommand,
+                            for: pane
+                        )
+                        didMigrateCommands = true
+                        continue
+                    }
+                }
                 let persistentCommand = persistentPaneCommand(
                     for: pane, workspaceID: workspace.id,
                     command: savedCommand ?? terminalSettings.shell
@@ -723,7 +810,17 @@ final class TerminalWindowController: NSWindowController,
         recoveryGeneration &+= 1
         let generation = recoveryGeneration
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            let result = TmuxSession.existingPaneSessions()
+            let legacy = TmuxSession.existingPaneSessions()
+            let managed = TmuxSession.existingPaneSessions(
+                socketName: TmuxSession.managedSocketName
+            )
+            let result: Result<[TmuxSession.ExistingPaneSession], TmuxCommandFailure>
+            switch (legacy, managed) {
+            case let (.success(old), .success(new)):
+                result = .success(old + new)
+            case let (.failure(error), _), let (_, .failure(error)):
+                result = .failure(error)
+            }
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.recoveryGeneration == generation else { return }
                 let sessions: [TmuxSession.ExistingPaneSession]
@@ -768,12 +865,12 @@ final class TerminalWindowController: NSWindowController,
                             self.workspaces[index] = workspace
                         }
                         for record in panes {
-                            self.workspaces[index].setCommand(
-                                TmuxSession.command(for: record.paneID,
-                                                    environment: ["MAKIDESK_TERMINAL": "1",
-                                                                  "MAKIDESK_WORKSPACE_ID": workspaceID.uuidString]),
-                                for: record.paneID
+                            let command = TmuxSession.attachCommand(
+                                target: TmuxSession.name(for: record.paneID),
+                                socketName: record.socketName,
+                                referenceID: record.referenceID
                             )
+                            self.workspaces[index].setCommand(command, for: record.paneID)
                         }
                     }
                     if let firstRecoveredIndex { self.selected = firstRecoveredIndex }
@@ -802,7 +899,7 @@ final class TerminalWindowController: NSWindowController,
                     return
                 }
                 self.pendingUnassociatedTmuxSessions = sessions.filter {
-                    self.associatedTmuxTargets.contains($0.target) == false
+                    self.isTmuxSessionAssociated($0) == false
                 }
                 self.presentUnassociatedTmuxSessionsIfNeeded()
             }
@@ -842,9 +939,22 @@ final class TerminalWindowController: NSWindowController,
         guard let executable = TmuxSession.executableURL()?.path else { return }
         let id = UUID()
         var workspace = TerminalWorkspace(id: id, title: "tmux · \(session.name)")
-        let escapedTarget = "'\(session.target.replacingOccurrences(of: "'", with: "'\\''"))'"
-        workspace.setCommand("exec \(executable) attach-session -t \(escapedTarget)",
-                             for: workspace.focusedPane)
+        let target = session.target
+        workspace.setCommand(TmuxSession.attachCommand(
+            target: target,
+            executable: executable,
+            sessionCreated: session.sessionCreated,
+            serverPID: session.serverPID,
+            serverStartTime: session.serverStartTime
+        ), for: workspace.focusedPane)
+        workspace.setTmuxReference(TmuxSession.Reference(
+            target: target,
+            socketName: nil,
+            identity: nil,
+            sessionCreated: session.sessionCreated,
+            serverPID: session.serverPID,
+            serverStartTime: session.serverStartTime
+        ), for: workspace.focusedPane)
         workspaces.append(workspace)
     }
 
@@ -856,6 +966,11 @@ final class TerminalWindowController: NSWindowController,
         })
     }
 
+    private func isTmuxSessionAssociated(_ session: TmuxSession.Session) -> Bool {
+        let identifiers = associatedTmuxTargets
+        return identifiers.contains(session.target) || identifiers.contains(session.name)
+    }
+
     private func persistentPaneCommand(for pane: PaneID,
                                        workspaceID: UUID,
                                        command: String?) -> String? {
@@ -864,7 +979,8 @@ final class TerminalWindowController: NSWindowController,
         return TmuxSession.command(for: pane, shellCommand: command,
                                    environment: ["MAKIDESK_TERMINAL": "1",
                                                  "MAKIDESK_WORKSPACE_ID": workspaceID.uuidString],
-                                   executable: executable)
+                                   executable: executable,
+                                   socketName: TmuxSession.managedSocketName)
     }
 
     private func scheduleSave() {
@@ -1040,7 +1156,7 @@ final class TerminalWindowController: NSWindowController,
         }
         let workspace = workspaces[selected]
         guard confirmClosing(workspace.paneIDs, in: workspace) else { return }
-        disposeWorkspace(at: selected, terminateTmuxSessions: true)
+        disposeWorkspace(at: selected)
         attentionWorkspaces.remove(workspaces[selected].id)
         workspaces.remove(at: selected)
         selected = min(selected, workspaces.count - 1)
@@ -1073,6 +1189,22 @@ final class TerminalWindowController: NSWindowController,
             attachItem.target = self
             attachItem.representedObject = sender
             menu.addItem(attachItem)
+            let managedItem = NSMenuItem(title: "MakiDesk tmux Sessions…",
+                                         action: #selector(showManagedTmuxSessions(_:)),
+                                         keyEquivalent: "")
+            managedItem.target = self
+            managedItem.representedObject = sender
+            menu.addItem(managedItem)
+            if focusedPaneHasManagedTmuxSession {
+                menu.addItem(.separator())
+                let terminateItem = NSMenuItem(
+                    title: "End Focused tmux Session…",
+                    action: #selector(terminateSelectedTmuxSessionAction(_:)),
+                    keyEquivalent: ""
+                )
+                terminateItem.target = self
+                menu.addItem(terminateItem)
+            }
         }
 
         let profiles = terminalSettings.sshProfiles.filter(\.isValid)
@@ -1092,6 +1224,210 @@ final class TerminalWindowController: NSWindowController,
                    in: sender)
     }
 
+    @objc private func showManagedTmuxSessions(_ sender: NSMenuItem) {
+        guard let button = sender.representedObject as? NSButton else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self, weak button] in
+            let result = TmuxSession.sessions(socketName: TmuxSession.managedSocketName)
+            DispatchQueue.main.async {
+                guard let self, let button else { return }
+                let menu = NSMenu()
+                switch result {
+                case let .success(sessions) where sessions.isEmpty:
+                    let empty = NSMenuItem(title: "No MakiDesk tmux sessions",
+                                           action: nil, keyEquivalent: "")
+                    empty.isEnabled = false
+                    menu.addItem(empty)
+                case let .success(sessions):
+                    for session in sessions {
+                        let state = session.clientCount == 0
+                            ? "detached"
+                            : "attached · \(session.clientCount) client(s)"
+                        let entry = NSMenuItem(title: "\(session.name) · \(state)",
+                                               action: nil, keyEquivalent: "")
+                        let actions = NSMenu()
+                        let reconnect = NSMenuItem(title: "Reconnect…",
+                                                   action: #selector(self.reconnectManagedTmuxSession(_:)),
+                                                   keyEquivalent: "")
+                        reconnect.target = self
+                        reconnect.representedObject = session
+                        actions.addItem(reconnect)
+                        let detach = NSMenuItem(title: "Detach MakiDesk client",
+                                                action: #selector(self.detachManagedTmuxSession(_:)),
+                                                keyEquivalent: "")
+                        let paneCount = self.managedPanes(for: session).count
+                        if paneCount > 1 {
+                            detach.title = "Detach MakiDesk clients (\(paneCount))"
+                        }
+                        detach.target = self
+                        detach.representedObject = session
+                        detach.isEnabled = paneCount > 0
+                        actions.addItem(detach)
+                        let end = NSMenuItem(title: "End Session…",
+                                             action: #selector(self.endManagedTmuxSession(_:)),
+                                             keyEquivalent: "")
+                        end.target = self
+                        end.representedObject = session
+                        actions.addItem(.separator())
+                        actions.addItem(end)
+                        entry.submenu = actions
+                        menu.addItem(entry)
+                    }
+                case let .failure(error):
+                    let failed = NSMenuItem(
+                        title: "Could not list MakiDesk tmux sessions: \(error.userMessage)",
+                        action: nil,
+                        keyEquivalent: ""
+                    )
+                    failed.isEnabled = false
+                    menu.addItem(failed)
+                }
+                menu.popUp(positioning: nil,
+                           at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
+            }
+        }
+    }
+
+    @objc private func reconnectManagedTmuxSession(_ sender: NSMenuItem) {
+        guard let session = sender.representedObject as? TmuxSession.Session else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = session.referenceID.map { Result<UUID?, TmuxCommandFailure>.success($0) }
+                ?? TmuxSession.sessionReferenceID(target: session.name,
+                                                  socketName: TmuxSession.managedSocketName)
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                guard case let .success(referenceID?) = result else {
+                    let error: String
+                    if case let .failure(failure) = result {
+                        error = failure.userMessage
+                    } else {
+                        error = "the saved session identity is missing"
+                    }
+                    self.showTmuxSessionError("Could not reconnect to this session. \(error).")
+                    return
+                }
+                self.addManagedTmuxSessionAsWorkspace(session, referenceID: referenceID)
+            }
+        }
+    }
+
+    @objc private func detachManagedTmuxSession(_ sender: NSMenuItem) {
+        guard let session = sender.representedObject as? TmuxSession.Session else { return }
+        for pane in managedPanes(for: session) {
+            detachPaneFromWorkspace(pane)
+        }
+    }
+
+    @objc private func endManagedTmuxSession(_ sender: NSMenuItem) {
+        guard let session = sender.representedObject as? TmuxSession.Session else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = session.referenceID.map { Result<UUID?, TmuxCommandFailure>.success($0) }
+                ?? TmuxSession.sessionReferenceID(target: session.name,
+                                                  socketName: TmuxSession.managedSocketName)
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                guard case let .success(referenceID?) = result else {
+                    let error: String
+                    if case let .failure(failure) = result {
+                        error = failure.userMessage
+                    } else {
+                        error = "the saved session identity is missing"
+                    }
+                    self.showTmuxSessionError("Could not verify this session. \(error).")
+                    return
+                }
+                let alert = NSAlert()
+                alert.alertStyle = .critical
+                alert.messageText = "End tmux session \(session.name)?"
+                alert.informativeText = "This stops every process in the session, including clients in other terminals."
+                alert.addButton(withTitle: "Cancel")
+                alert.addButton(withTitle: "End Session")
+                alert.buttons.last?.hasDestructiveAction = true
+                guard alert.runModal() == .alertSecondButtonReturn else { return }
+                let command = TmuxSession.attachCommand(
+                    target: session.name,
+                    socketName: TmuxSession.managedSocketName,
+                    referenceID: referenceID
+                )
+                TmuxSession.terminate(command: command) { [weak self] result in
+                    guard let self else { return }
+                    switch result {
+                    case .success:
+                        for pane in self.managedPanes(for: session) {
+                            self.detachPaneFromWorkspace(pane)
+                        }
+                    case let .failure(error):
+                        self.showTmuxSessionError("Could not end the session. \(error.userMessage).")
+                    }
+                }
+            }
+        }
+    }
+
+    private func addManagedTmuxSessionAsWorkspace(_ session: TmuxSession.Session,
+                                                  referenceID: UUID) {
+        let id = UUID()
+        var workspace = TerminalWorkspace(id: id, title: "tmux · \(session.name)")
+        workspace.setCommand(TmuxSession.attachCommand(
+            target: session.name,
+            socketName: TmuxSession.managedSocketName,
+            referenceID: referenceID
+        ), for: workspace.focusedPane)
+        workspaces.append(workspace)
+        selected = workspaces.count - 1
+        reloadSidebar()
+        rebuildContent()
+        scheduleSave()
+    }
+
+    private func managedPanes(for session: TmuxSession.Session) -> [PaneID] {
+        workspaces.flatMap { workspace in
+            workspace.paneIDs.filter { pane in
+                guard let reference = workspace.tmuxReference(for: pane) else { return false }
+                return reference.socketName == TmuxSession.managedSocketName
+                    && reference.target == session.name
+            }
+        }
+    }
+
+    private func detachPaneFromWorkspace(_ pane: PaneID) {
+        guard let index = workspaces.firstIndex(where: { $0.contains(pane) }) else { return }
+        if workspaces[index].paneCount > 1 {
+            var workspace = workspaces[index]
+            guard workspace.remove(pane) else { return }
+            disposePane(pane)
+            workspaces[index] = workspace
+            reloadSidebar()
+            if index == selected {
+                rebuildContent()
+                focusPane(workspace.focusedPane)
+            }
+        } else if workspaces.count > 1 {
+            disposeWorkspace(at: index)
+            attentionWorkspaces.remove(workspaces[index].id)
+            workspaces.remove(at: index)
+            selected = min(selected, workspaces.count - 1)
+            reloadSidebar()
+            rebuildContent()
+        } else {
+            disposeWorkspace(at: index)
+            workspaces.removeAll()
+            selected = 0
+            nextWorkspaceNumber = 1
+            newWorkspace()
+            return
+        }
+        scheduleSave()
+    }
+
+    private func showTmuxSessionError(_ message: String) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "tmux session needs attention"
+        alert.informativeText = message
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
+    }
+
     @objc private func showTmuxSessions(_ sender: NSMenuItem) {
         guard let button = sender.representedObject as? NSButton else { return }
         DispatchQueue.global(qos: .userInitiated).async { [weak self, weak button] in
@@ -1101,14 +1437,14 @@ final class TerminalWindowController: NSWindowController,
                 let menu = NSMenu()
                 switch result {
                 case let .success(found) where found.allSatisfy({
-                    self.associatedTmuxTargets.contains($0.target)
+                    self.isTmuxSessionAssociated($0)
                 }):
                     let empty = NSMenuItem(title: "No unassociated tmux sessions",
                                            action: nil, keyEquivalent: "")
                     empty.isEnabled = false
                     menu.addItem(empty)
                 case let .success(found):
-                    for session in found where self.associatedTmuxTargets.contains(session.target) == false {
+                    for session in found where self.isTmuxSessionAssociated(session) == false {
                         let title = session.clientCount > 0
                             ? "\(session.name) · attached (\(session.clientCount))"
                             : session.name
@@ -1144,18 +1480,25 @@ final class TerminalWindowController: NSWindowController,
     }
 
     private func applyTmuxStatusPreference() {
-        for workspace in workspaces {
-            for pane in workspace.paneIDs {
-                guard let command = workspace.command(for: pane),
-                      let name = TmuxSession.target(in: command) else { continue }
-                setTmuxStatusBarVisible(terminalSettings.showTmuxStatusBar,
-                                        sessionName: name)
-            }
+        guard TmuxSession.executableURL() != nil else { return }
+        let reportFailure: (Result<Void, TmuxCommandFailure>) -> Void = { [weak self] result in
+            guard case let .failure(error) = result else { return }
+            self?.recordPersistenceWarning(
+                "Could not update the tmux status bar setting: \(error.userMessage)."
+            )
         }
+        // The global preference belongs to MakiDesk's server. Explicitly
+        // attached sessions on the user's default server keep their own options.
+        TmuxSession.setGlobalStatusBarVisible(terminalSettings.showTmuxStatusBar,
+                                              socketName: TmuxSession.managedSocketName,
+                                              completion: reportFailure)
     }
 
-    private func setTmuxStatusBarVisible(_ visible: Bool, sessionName: String) {
-        TmuxSession.setStatusBarVisible(visible, sessionName: sessionName) { [weak self] result in
+    private func setTmuxStatusBarVisible(_ visible: Bool,
+                                         sessionName: String,
+                                         socketName: String? = nil) {
+        TmuxSession.setStatusBarVisible(visible, sessionName: sessionName,
+                                        socketName: socketName) { [weak self] result in
             guard case let .failure(error) = result else { return }
             self?.recordPersistenceWarning(
                 "Could not update the tmux status bar: \(error.userMessage)."
@@ -1172,7 +1515,8 @@ final class TerminalWindowController: NSWindowController,
         workspace.setCommand(TmuxSession.command(
             sessionName: name,
             environment: ["MAKIDESK_TERMINAL": "1",
-                          "MAKIDESK_WORKSPACE_ID": id.uuidString]
+                          "MAKIDESK_WORKSPACE_ID": id.uuidString],
+            socketName: TmuxSession.managedSocketName
         ),
                              for: workspace.focusedPane)
         workspaces.append(workspace)
@@ -1267,11 +1611,13 @@ final class TerminalWindowController: NSWindowController,
         guard source.paneCount > 1 else { NSSound.beep(); return }
         let pane = source.focusedPane
         let title = source.title
+        let hasCustomTitle = source.hasCustomTitle
         let directory = source.directory(for: pane)
         let command = source.command(for: pane)
         guard source.remove(pane) else { return }
         workspaces[selected] = source
         var destination = TerminalWorkspace(title: title, firstPane: pane)
+        destination.hasCustomTitle = hasCustomTitle
         destination.setDirectory(directory ?? "", for: pane)
         destination.setCommand(command, for: pane)
         workspaces.append(destination)
@@ -1310,8 +1656,7 @@ final class TerminalWindowController: NSWindowController,
             NSSound.beep()
             return
         }
-        disposePane(pane, terminateTmuxSession: true,
-                    command: workspace.command(for: pane))
+        disposePane(pane)
         workspaces[selected] = updated
         reloadSidebar()
         rebuildContent()
@@ -1322,36 +1667,23 @@ final class TerminalWindowController: NSWindowController,
     /// A close that would end a running command asks first. Cancel is the
     /// default button so Return cannot lose the process.
     private func confirmClosing(_ panes: [PaneID], in workspace: TerminalWorkspace) -> Bool {
-        let busy = panes.filter { hasRunningCommand($0, in: workspace) }.count
+        // Closing a tmux client detaches it; its process tree remains in the
+        // server. Only direct shell processes need the destructive warning.
+        let busy = panes.filter { pane in
+            hasRunningCommand(pane, in: workspace)
+                && workspace.command(for: pane).map(TmuxSession.isAttachCommand) != true
+        }.count
         guard busy > 0 else { return true }
         let alert = NSAlert()
         alert.alertStyle = .warning
         if panes.count == 1 {
-            if let command = workspace.command(for: panes[0]),
-               TmuxSession.isAttachCommand(command) {
-                alert.messageText = "Close this terminal and end its tmux session?"
-                alert.informativeText = "Processes running in this session will be stopped."
-            } else {
-                alert.messageText = "Close this terminal?"
-                alert.informativeText = "A command is still running. Closing the terminal ends it."
-            }
+            alert.messageText = "Close this terminal?"
+            alert.informativeText = "A command is still running outside tmux. Closing the terminal ends it."
         } else {
-            let persistentCount = panes.filter { pane in
-                guard let command = workspace.command(for: pane) else { return false }
-                return TmuxSession.isAttachCommand(command)
-            }.count
-            if persistentCount == panes.count {
-                alert.messageText = "Close this workspace and end its tmux sessions?"
-                alert.informativeText = "Processes running in these sessions will be stopped."
-            } else {
-                alert.messageText = "Close this workspace?"
-                let summary = busy == 1
-                    ? "A command is still running in one of its terminals."
-                    : "Commands are still running in \(busy) of its \(panes.count) terminals."
-                alert.informativeText = persistentCount > 0
-                    ? summary + " Closing the workspace also ends its \(persistentCount) tmux session(s)."
-                    : summary
-            }
+            alert.messageText = "Close this workspace?"
+            alert.informativeText = busy == 1
+                ? "A command is still running outside tmux. Closing this workspace ends it."
+                : "Commands are still running outside tmux in \(busy) terminals. Closing this workspace ends them."
         }
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Close")
@@ -1363,6 +1695,49 @@ final class TerminalWindowController: NSWindowController,
             focusPane(workspace.visibleZoomedPane ?? workspace.focusedPane)
         }
         return confirmed
+    }
+
+    private var focusedPaneHasManagedTmuxSession: Bool {
+        guard workspaces.indices.contains(selected) else { return false }
+        guard let command = workspaces[selected].command(for: workspaces[selected].focusedPane) else {
+            return false
+        }
+        return TmuxSession.sessionName(in: command) != nil
+    }
+
+    @objc private func terminateSelectedTmuxSessionAction(_ sender: Any?) {
+        guard workspaces.indices.contains(selected) else { return }
+        let workspace = workspaces[selected]
+        let pane = workspace.focusedPane
+        guard let command = workspace.command(for: pane),
+              TmuxSession.sessionName(in: command) != nil else {
+            NSSound.beep()
+            return
+        }
+        let alert = NSAlert()
+        alert.alertStyle = .critical
+        alert.messageText = "End this tmux session?"
+        alert.informativeText = "This stops every process in the session. Closing the terminal normally only detaches it."
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "End Session")
+        alert.buttons.last?.hasDestructiveAction = true
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
+        TmuxSession.terminate(command: command) { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success:
+                if let view = self.paneViews[pane]?.surfaceView {
+                    self.paneDidExit(view)
+                }
+            case let .failure(error):
+                let failure = NSAlert()
+                failure.alertStyle = .warning
+                failure.messageText = "Could not end the tmux session"
+                failure.informativeText = "The workspace remains available. \(error.userMessage)."
+                failure.addButton(withTitle: "OK")
+                failure.runModal()
+            }
+        }
     }
 
     private func hasRunningCommand(_ pane: PaneID,
@@ -1453,9 +1828,36 @@ final class TerminalWindowController: NSWindowController,
         // Only the selected pane owns the tab/window title. Other split panes
         // may emit their own transient agent titles and must not fight it.
         guard workspaces[index].focusedPane == pane else { return }
+        guard workspaces[index].hasCustomTitle == false else { return }
         workspaces[index].title = trimmed
         reloadSidebar()
         if index == selected { window?.title = trimmed }
+        scheduleSave()
+    }
+
+    @objc func renameWorkspaceAction(_ sender: Any?) {
+        guard workspaces.indices.contains(selected) else { return }
+        let alert = NSAlert()
+        alert.messageText = "Rename Workspace"
+        alert.informativeText = "Choose a name for this terminal workspace."
+        alert.addButton(withTitle: "Rename")
+        alert.addButton(withTitle: "Cancel")
+
+        let field = NSTextField(string: workspaces[selected].title)
+        field.placeholderString = "Workspace name"
+        field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
+        alert.accessoryView = field
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let title = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard title.isEmpty == false else {
+            NSSound.beep()
+            return
+        }
+
+        workspaces[selected].title = title
+        workspaces[selected].hasCustomTitle = true
+        window?.title = title
+        reloadSidebar()
         scheduleSave()
     }
 
@@ -1556,7 +1958,8 @@ final class TerminalWindowController: NSWindowController,
         let workspace = workspaces[selected]
         let pane = workspace.focusedPane
         let savedDirectory = workspace.directory(for: pane)
-        let tmuxTarget = workspace.command(for: pane).flatMap(TmuxSession.target(in:))
+        let tmuxCommand = workspace.command(for: pane)
+        let tmuxTarget = tmuxCommand.flatMap(TmuxSession.target(in:))
         guard savedDirectory != nil || tmuxTarget != nil else {
             showGitSidebarMessage("Waiting for terminal directory")
             return
@@ -1572,7 +1975,10 @@ final class TerminalWindowController: NSWindowController,
         }
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let directory = tmuxTarget.flatMap {
-                TmuxSession.currentPaneDirectory(target: $0)
+                TmuxSession.currentPaneDirectory(
+                    target: $0,
+                    socketName: tmuxCommand.flatMap(TmuxSession.socketName(in:))
+                )
             } ?? savedDirectory
             let result = directory.flatMap(GitStatusReader.read(directory:))
             let tree: [GitChangedFileTreeNode]
@@ -1929,8 +2335,13 @@ final class TerminalWindowController: NSWindowController,
         window?.titlebarAppearsTransparent = true
         sidebar.layer?.backgroundColor = uiTheme.surface.cgColor
         codexUsageStack.layer?.backgroundColor = uiTheme.surfaceSelected.cgColor
+        codexUsageStack.layer?.borderColor = uiTheme.border.withAlphaComponent(0.7).cgColor
         codexUsageHeader.textColor = uiTheme.text
-        codexUsageDetails.textColor = uiTheme.subtext
+        usageHeaderIcon.contentTintColor = uiTheme.accent
+        codexSectionHeader.textColor = uiTheme.text
+        copilotSectionHeader.textColor = uiTheme.text
+        copilotPeriodLabel.textColor = uiTheme.subtext.withAlphaComponent(0.8)
+        usageSectionDivider.layer?.backgroundColor = uiTheme.border.withAlphaComponent(0.7).cgColor
         codexUsageUpdated.textColor = uiTheme.subtext.withAlphaComponent(0.75)
         codexRefreshButton.contentTintColor = uiTheme.subtext
         contentView.layer?.backgroundColor = uiTheme.background.cgColor
@@ -1951,6 +2362,7 @@ final class TerminalWindowController: NSWindowController,
             quakeHost.findBar.apply(theme: uiTheme)
             quakeHost.updateBorder()
         }
+        renderCodexUsage(isRefreshing: usageRefreshGeneration != nil)
     }
 
     private func applyQuakeAppearance() {
@@ -2057,10 +2469,10 @@ final class TerminalWindowController: NSWindowController,
         paneViews[pane] = host
         surface.attach(runtime: runtime)
         if selected < workspaces.count,
-           let command = workspaces[selected].command(for: pane),
-           let sessionName = TmuxSession.target(in: command) {
+           let reference = workspaces[selected].tmuxReference(for: pane) {
             setTmuxStatusBarVisible(terminalSettings.showTmuxStatusBar,
-                                    sessionName: sessionName)
+                                    sessionName: reference.target,
+                                    socketName: reference.socketName)
         }
         return host
     }
@@ -2176,33 +2588,38 @@ final class TerminalWindowController: NSWindowController,
         if isVisible {
             if codexUsageTimer == nil {
                 codexUsageTimer = Timer.scheduledTimer(withTimeInterval: 5 * 60, repeats: true) { [weak self] _ in
-                    self?.refreshCodexUsage()
+                    self?.refreshAccountUsage()
                 }
             }
-            if becameVisible { refreshCodexUsage() }
+            if becameVisible { refreshAccountUsage() }
         } else {
             codexUsageTimer?.invalidate()
             codexUsageTimer = nil
             codexUsageReader.cancel()
+            copilotUsageReader.cancel()
+            usageRefreshGeneration = nil
+            pendingUsageRefreshes = []
             renderCodexUsage()
         }
     }
 
     @objc private func refreshCodexUsageAction(_ sender: Any?) {
-        refreshCodexUsage()
+        refreshAccountUsage()
     }
 
-    private func refreshCodexUsage() {
+    private func refreshAccountUsage() {
         guard window?.isVisible == true,
               let generation = codexUsageLifecycle.beginRefresh() else { return }
+        usageRefreshGeneration = generation
+        pendingUsageRefreshes = [.codex, .copilot]
         codexUsageError = nil
+        copilotUsageError = nil
         codexRefreshButton.isEnabled = false
         codexUsageUpdated.stringValue = "Refreshing…"
         codexUsageReader.refresh { [weak self] result in
             guard let self,
-                  self.codexUsageLifecycle.finishRefresh(generation: generation),
+                  self.usageRefreshGeneration == generation,
                   self.window?.isVisible == true else { return }
-            self.codexRefreshButton.isEnabled = true
             switch result {
             case .success(let usage):
                 self.codexUsage = usage
@@ -2210,39 +2627,173 @@ final class TerminalWindowController: NSWindowController,
             case .failure(let error):
                 self.codexUsageError = error.localizedDescription
             }
-            self.renderCodexUsage()
+            self.finishUsageRefresh(.codex, generation: generation)
+        }
+        copilotUsageReader.refresh { [weak self] result in
+            guard let self,
+                  self.usageRefreshGeneration == generation,
+                  self.window?.isVisible == true else { return }
+            switch result {
+            case .success(let usage):
+                self.copilotUsage = usage
+                self.copilotUsageError = nil
+            case .failure(let error):
+                self.copilotUsageError = error.localizedDescription
+            }
+            self.finishUsageRefresh(.copilot, generation: generation)
         }
     }
 
-    private func renderCodexUsage() {
-        var lines: [String] = []
+    private func finishUsageRefresh(_ provider: UsageRefreshProvider, generation: UInt64) {
+        guard usageRefreshGeneration == generation else { return }
+        pendingUsageRefreshes.remove(provider)
+        guard pendingUsageRefreshes.isEmpty else {
+            renderCodexUsage(isRefreshing: true)
+            return
+        }
+        guard codexUsageLifecycle.finishRefresh(generation: generation) else { return }
+        usageRefreshGeneration = nil
+        codexRefreshButton.isEnabled = true
+        renderCodexUsage()
+    }
+
+    private func renderCodexUsage(isRefreshing: Bool = false) {
+        clearUsageRows(codexUsageRows)
+        clearUsageRows(copilotUsageRows)
         if let usage = codexUsage {
-            lines.append(contentsOf: usage.windows.map { window in
-                let remaining = window.resetsAt.map { " · resets \(Self.shortDateTime($0))" } ?? ""
-                return "\(window.label): \(window.usedPercent)% used\(remaining)"
-            })
+            for window in usage.windows {
+                appendUsageValueRow(to: codexUsageRows,
+                                    title: window.label,
+                                    value: "\(window.usedPercent)%")
+                let progress = TerminalUsageMeterView(
+                    fraction: CGFloat(window.usedPercent) / 100,
+                    accent: uiTheme.accent,
+                    track: uiTheme.border.withAlphaComponent(0.8)
+                )
+                progress.setAccessibilityLabel("\(window.label) quota used")
+                progress.setAccessibilityValue("\(window.usedPercent)%")
+                codexUsageRows.addArrangedSubview(progress)
+                progress.widthAnchor.constraint(equalTo: codexUsageRows.widthAnchor).isActive = true
+                progress.heightAnchor.constraint(equalToConstant: 4).isActive = true
+                if let resetsAt = window.resetsAt {
+                    appendUsageNote("Resets \(Self.shortDateTime(resetsAt))", to: codexUsageRows)
+                }
+            }
+            var detailParts: [String] = []
             if let tokens = usage.lifetimeTokens {
-                lines.append("Lifetime tokens: \(Self.grouped(tokens))")
+                detailParts.append("Tokens \(Self.grouped(tokens))")
             }
             if let tokens = usage.peakDailyTokens {
-                lines.append("Peak day: \(Self.grouped(tokens)) tokens")
+                detailParts.append("Peak day \(Self.grouped(tokens))")
             }
             if let credits = usage.resetCredits {
-                lines.append("Reset credits: \(credits)")
+                detailParts.append("Reset credits \(credits)")
             }
-            lines.append(contentsOf: usage.creditSummaries)
-            if lines.isEmpty { lines.append("No quota or usage metrics provided") }
-            codexUsageUpdated.stringValue = codexUsageError == nil
-                ? "Updated \(Self.shortDateTime(usage.updatedAt))"
-                : "Stale · last updated \(Self.shortDateTime(usage.updatedAt))"
+            detailParts.append(contentsOf: usage.creditSummaries)
+            if detailParts.isEmpty == false {
+                appendUsageNote(detailParts.joined(separator: " · "), to: codexUsageRows)
+            } else if usage.windows.isEmpty {
+                appendUsageNote("No quota metrics reported", to: codexUsageRows)
+            }
         } else {
-            lines.append("Usage is not available yet")
-            codexUsageUpdated.stringValue = "Not updated"
+            appendUsageNote("Usage is not available yet", to: codexUsageRows)
         }
         if let codexUsageError {
-            lines.append("Update failed: \(codexUsageError)")
+            appendUsageNote(codexUsageError, to: codexUsageRows)
         }
-        codexUsageDetails.stringValue = lines.joined(separator: "\n")
+
+        if let copilotUsage {
+            if copilotUsage.premiumRequestsReportAvailable == false {
+                appendUsageValueRow(to: copilotUsageRows,
+                                    title: "Premium requests",
+                                    value: "Unavailable")
+            }
+            if let used = copilotUsage.premiumRequestsUsed {
+                let included = copilotUsage.premiumRequestsIncluded.map(Self.grouped) ?? "?"
+                let billed = copilotUsage.premiumRequestsBilled.map(Self.grouped) ?? "?"
+                appendUsageValueRow(to: copilotUsageRows,
+                                    title: "Premium requests",
+                                    value: Self.grouped(used),
+                                    detail: "\(included) included · \(billed) billed")
+            }
+            if copilotUsage.aiCreditsReportAvailable == false {
+                appendUsageValueRow(to: copilotUsageRows,
+                                    title: "AI credits",
+                                    value: "Unavailable")
+            }
+            if let credits = copilotUsage.aiCreditsUsed {
+                appendUsageValueRow(to: copilotUsageRows,
+                                    title: "AI credits",
+                                    value: Self.grouped(credits))
+            }
+            if copilotUsage.premiumRequestsUsed == nil && copilotUsage.aiCreditsUsed == nil {
+                if copilotUsage.premiumRequestsReportAvailable
+                    && copilotUsage.aiCreditsReportAvailable {
+                    appendUsageNote("No usage reported this month", to: copilotUsageRows)
+                }
+            }
+        } else {
+            appendUsageNote("Usage is not available yet", to: copilotUsageRows)
+        }
+        if let copilotUsageError {
+            appendUsageNote(copilotUsageError, to: copilotUsageRows)
+        }
+
+        let updatedAt = [codexUsage?.updatedAt, copilotUsage?.updatedAt]
+            .compactMap { $0 }
+            .max()
+        if isRefreshing {
+            codexUsageUpdated.stringValue = "Refreshing…"
+        } else if let updatedAt {
+            codexUsageUpdated.stringValue = codexUsageError == nil && copilotUsageError == nil
+                ? "Updated \(Self.shortDateTime(updatedAt))"
+                : "Some values may be stale · \(Self.shortDateTime(updatedAt))"
+        } else {
+            codexUsageUpdated.stringValue = "Not updated"
+        }
+    }
+
+    private func clearUsageRows(_ stack: NSStackView) {
+        for view in stack.arrangedSubviews {
+            stack.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+    }
+
+    private func appendUsageValueRow(to stack: NSStackView,
+                                     title: String,
+                                     value: String,
+                                     detail: String? = nil) {
+        let titleLabel = NSTextField(labelWithString: title)
+        titleLabel.font = .systemFont(ofSize: 10, weight: .regular)
+        titleLabel.textColor = uiTheme.subtext
+        titleLabel.lineBreakMode = .byTruncatingTail
+        let valueLabel = NSTextField(labelWithString: value)
+        valueLabel.font = .monospacedDigitSystemFont(ofSize: 10, weight: .semibold)
+        valueLabel.textColor = uiTheme.text
+        valueLabel.alignment = .right
+        valueLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        let row = NSStackView(views: [titleLabel, NSView(), valueLabel])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 5
+        stack.addArrangedSubview(row)
+        row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        if let detail {
+            appendUsageNote(detail, to: stack)
+        }
+    }
+
+    private func appendUsageNote(_ text: String, to stack: NSStackView) {
+        let label = NSTextField(wrappingLabelWithString: text)
+        label.font = .systemFont(ofSize: 9, weight: .regular)
+        label.textColor = uiTheme.subtext.withAlphaComponent(0.85)
+        label.maximumNumberOfLines = 2
+        label.lineBreakMode = .byTruncatingTail
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        stack.addArrangedSubview(label)
+        label.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
     }
 
     private static func shortDateTime(_ date: Date) -> String {
@@ -2255,6 +2806,13 @@ final class TerminalWindowController: NSWindowController,
     private static func grouped(_ value: Int64) -> String {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
+        return formatter.string(from: NSNumber(value: value)) ?? String(value)
+    }
+
+    private static func grouped(_ value: Double) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.maximumFractionDigits = 2
         return formatter.string(from: NSNumber(value: value)) ?? String(value)
     }
 
@@ -2609,5 +3167,32 @@ final class TerminalWindowController: NSWindowController,
             return 0.5
         }
         return ratio
+    }
+}
+
+private final class TerminalUsageMeterView: NSView {
+    private let fillLayer = CALayer()
+    private let fraction: CGFloat
+
+    init(fraction: CGFloat, accent: NSColor, track: NSColor) {
+        self.fraction = min(max(fraction, 0), 1)
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = 2
+        layer?.masksToBounds = true
+        layer?.backgroundColor = track.cgColor
+        fillLayer.backgroundColor = accent.cgColor
+        layer?.addSublayer(fillLayer)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("not used")
+    }
+
+    override func layout() {
+        super.layout()
+        fillLayer.frame = CGRect(x: 0, y: 0,
+                                 width: bounds.width * fraction,
+                                 height: bounds.height)
     }
 }

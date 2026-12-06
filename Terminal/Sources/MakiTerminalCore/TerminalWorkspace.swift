@@ -28,6 +28,8 @@ public indirect enum SplitNode: Equatable, Codable, Sendable {
 public struct TerminalWorkspace: Identifiable, Equatable, Codable, Sendable {
     public let id: UUID
     public var title: String
+    /// True when the user chose a title that should not be replaced by shell titles.
+    public var hasCustomTitle: Bool
     public var root: SplitNode
     public var focusedPane: PaneID
     /// Last directory reported by the shell, keyed by pane id string. Kept
@@ -36,6 +38,8 @@ public struct TerminalWorkspace: Identifiable, Equatable, Codable, Sendable {
     /// A command that runs instead of the login shell, keyed by pane id string.
     /// SSH sessions live here so a restore reconnects them.
     public var commands: [String: String]
+    /// Typed tmux target and identity, stored separately from its shell command.
+    public private(set) var tmuxReferences: [String: TmuxSession.Reference]
     /// The pane filling the workspace while the others are hidden, if any.
     /// Optional so an older `workspaces.json` still decodes.
     public var zoomedPane: PaneID?
@@ -45,11 +49,56 @@ public struct TerminalWorkspace: Identifiable, Equatable, Codable, Sendable {
                 firstPane: PaneID = PaneID()) {
         self.id = id
         self.title = title
+        self.hasCustomTitle = false
         self.root = .pane(firstPane)
         self.focusedPane = firstPane
         self.directories = [:]
         self.commands = [:]
+        self.tmuxReferences = [:]
         self.zoomedPane = nil
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, hasCustomTitle, root, focusedPane, directories, commands,
+             tmuxReferences, zoomedPane
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        hasCustomTitle = try container.decodeIfPresent(
+            Bool.self, forKey: .hasCustomTitle
+        ) ?? false
+        root = try container.decode(SplitNode.self, forKey: .root)
+        focusedPane = try container.decode(PaneID.self, forKey: .focusedPane)
+        directories = try container.decodeIfPresent([String: String].self, forKey: .directories) ?? [:]
+        commands = try container.decodeIfPresent([String: String].self, forKey: .commands) ?? [:]
+        tmuxReferences = try container.decodeIfPresent(
+            [String: TmuxSession.Reference].self, forKey: .tmuxReferences
+        ) ?? [:]
+        zoomedPane = try container.decodeIfPresent(PaneID.self, forKey: .zoomedPane)
+        let validPanes = Set(Self.panes(in: root).map(\.description))
+        for (pane, command) in commands where tmuxReferences[pane] == nil {
+            guard validPanes.contains(pane) else { continue }
+            tmuxReferences[pane] = TmuxSession.reference(in: command)
+        }
+        tmuxReferences = tmuxReferences.filter {
+            validPanes.contains($0.key) && $0.value.target.isEmpty == false
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(title, forKey: .title)
+        try container.encode(hasCustomTitle, forKey: .hasCustomTitle)
+        try container.encode(root, forKey: .root)
+        try container.encode(focusedPane, forKey: .focusedPane)
+        try container.encode(directories, forKey: .directories)
+        try container.encode(commands, forKey: .commands)
+        try container.encode(tmuxReferences, forKey: .tmuxReferences)
+        try container.encodeIfPresent(zoomedPane, forKey: .zoomedPane)
     }
 
     // MARK: - Queries
@@ -85,13 +134,24 @@ public struct TerminalWorkspace: Identifiable, Equatable, Codable, Sendable {
         commands[pane.description]
     }
 
+    public func tmuxReference(for pane: PaneID) -> TmuxSession.Reference? {
+        tmuxReferences[pane.description]
+    }
+
     public mutating func setCommand(_ command: String?, for pane: PaneID) {
         let trimmed = command?.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let trimmed, trimmed.isEmpty == false else {
             commands[pane.description] = nil
+            tmuxReferences[pane.description] = nil
             return
         }
         commands[pane.description] = trimmed
+        tmuxReferences[pane.description] = TmuxSession.reference(in: trimmed)
+    }
+
+    public mutating func setTmuxReference(_ reference: TmuxSession.Reference?, for pane: PaneID) {
+        guard contains(pane) else { return }
+        tmuxReferences[pane.description] = reference
     }
 
     public func node(at path: [Int]) -> SplitNode? {
@@ -139,6 +199,7 @@ public struct TerminalWorkspace: Identifiable, Equatable, Codable, Sendable {
         }
         directories[pane.description] = nil
         commands[pane.description] = nil
+        tmuxReferences[pane.description] = nil
         return true
     }
 

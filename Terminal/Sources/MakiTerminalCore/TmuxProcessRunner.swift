@@ -9,6 +9,8 @@ public enum TmuxCommandFailure: Error, Equatable, Sendable {
     case commandFailed(exitCode: Int32, diagnostic: String?)
     case invalidOutput
     case tooManySessions
+    case sessionMissing
+    case sessionIdentityChanged
 
     public var userMessage: String {
         switch self {
@@ -31,6 +33,10 @@ public enum TmuxCommandFailure: Error, Equatable, Sendable {
             return "tmux returned invalid output"
         case .tooManySessions:
             return "too many tmux sessions to enumerate"
+        case .sessionMissing:
+            return "the tmux session no longer exists"
+        case .sessionIdentityChanged:
+            return "the tmux session identity has changed"
         }
     }
 }
@@ -137,6 +143,13 @@ enum TmuxProcessRunner {
     }
 
     static func isNoServerDiagnostic(_ diagnostic: String?) -> Bool {
-        diagnostic?.localizedCaseInsensitiveContains("no server running") == true
+        guard let diagnostic else { return false }
+        return diagnostic.localizedCaseInsensitiveContains("no server running")
+            || diagnostic.localizedCaseInsensitiveContains("error connecting to")
+                && diagnostic.localizedCaseInsensitiveContains("no such file or directory")
+    }
+
+    static func isMissingSessionDiagnostic(_ diagnostic: String?) -> Bool {
+        diagnostic?.localizedCaseInsensitiveContains("can't find session") == true
     }
 }

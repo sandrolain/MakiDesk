@@ -318,6 +318,10 @@ final class TerminalAppDelegate: NSObject, NSApplicationDelegate {
              #selector(TerminalWindowController.moveWorkspaceDownAction(_:)),
              "\u{F701}", [.control], target)
         workspaceMenu.addItem(.separator())
+        menu(workspaceMenu, "Rename Workspace…",
+             #selector(TerminalWindowController.renameWorkspaceAction(_:)),
+             "", [], target)
+        workspaceMenu.addItem(.separator())
         menu(workspaceMenu, "Move Focused Pane to New Workspace",
              #selector(TerminalWindowController.moveFocusedPaneToNewWorkspaceAction(_:)),
              "", [], target)

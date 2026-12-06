@@ -719,8 +719,10 @@ it running, so its shells keep working.
   reorder, or use `⌃⌘↑` / `⌃⌘↓`; the order is saved with the layout and the
   selected shell stays selected. `⌘1`…`⌘9` select a workspace
   directly, and `⌃⌘←` / `⌃⌘→` step to the previous or next one, wrapping at
-  the ends. **Workspace ▸ Move Focused Pane to New Workspace** detaches the
-  focused terminal from a multi-pane workspace while keeping its shell alive.
+  the ends. **Workspace ▸ Rename Workspace…** sets a saved custom title that
+  takes precedence over titles reported by the shell. **Workspace ▸ Move Focused
+  Pane to New Workspace** detaches the focused terminal from a multi-pane
+  workspace while keeping its shell alive.
   Both the workspace and Git sidebars have draggable dividers; their widths are
   remembered when the helper reopens.
 - **Splits.** `⌘D` splits the focused pane side by side, `⇧⌘D` stacks a second
@@ -837,18 +839,28 @@ it running, so its shells keep working.
   a session starts, so a session that was already open may need a restart before
   its dot moves.
 - **tmux.** When tmux is installed, ordinary workspaces, split panes, SSH and
-  Docker terminals each use a stable per-pane session automatically. It
-  survives helper crashes and `⌘Q`; reopening attaches to the existing session.
-  Explicitly closing a pane or workspace ends its tmux session after
-  confirmation. **New tmux Session** remains available from the sidebar's **+**
-  menu for a named tmux session. The shell also receives
+  Docker terminals each use a stable per-pane session automatically on
+  MakiDesk's dedicated tmux server. It survives helper crashes and `⌘Q`;
+  reopening attaches to the existing session and does not rerun its command if
+  the session is missing. Closing a pane or workspace detaches it and leaves
+  the session running. To stop it, choose **End Focused tmux Session…** from
+  the sidebar's **+** menu. **New tmux Session** remains available there for a
+  named managed session. Sessions attached explicitly from the tmux list remain
+  on your default server. Their saved session and server identity is checked
+  before reconnecting; if it no longer matches, the pane asks you to select the
+  session again. MakiDesk keeps up to 10,000 lines per managed tmux
+  session. The shell also receives
   `MAKIDESK_TERMINAL=1` and `MAKIDESK_WORKSPACE_ID`. The item is disabled and
   says so when tmux is not installed (`brew install tmux`).
 - **tmux sessions and Git changes.** Each workspace row labels its focused
   pane as `MUX` or `SH`. The **+** menu lists tmux sessions not already in a
   workspace and can attach one as a new workspace, including a session already
   attached in another terminal. Sessions with clients show their attached
-  count. An empty list is reported separately from a tmux error. Use the
+  count. **MakiDesk tmux Sessions…** lists sessions on the dedicated server and
+  shows their attached-client count. Choose **Reconnect…** to open another
+  workspace, **Detach MakiDesk client** to close this helper's pane while
+  leaving the session alive, or **End Session…** to stop its processes after
+  confirmation. An empty list is reported separately from a tmux error. Use the
   connected-nodes button in the workspace sidebar to show or hide Git changes for the focused pane. The
   panel shows changed and untracked paths in an expandable file tree, refreshes every
   five seconds while open, and uses the live tmux pane directory when available.
@@ -858,9 +870,10 @@ it running, so its shells keep working.
   outside a Git repository it stays open and explains that the focused
   directory is not a repository.
   **Settings ▸ Terminal ▸ Show tmux status bar**
-  controls the status line in managed and attached tmux sessions. Since tmux
-  stores this option per session, it also affects other clients attached to
-  that same session.
+  sets the global status option on the dedicated MakiDesk server and applies it
+  to its current sessions; future managed sessions inherit it. Other clients
+  attached to those sessions see the same status line. Sessions explicitly
+  attached from your default server keep their existing status settings.
 - **SSH profiles.** Add them in **Settings ▸ Terminal ▸ SSH profiles** (name,
   host, user, port, optional key, remote command, agent forwarding), then pick
   **New SSH: …** from the sidebar's **+** menu. The pane runs `ssh` with those
@@ -877,12 +890,14 @@ it running, so its shells keep working.
   status marker. When a hook first reports **waiting**, MakiDesk shows a notice;
   clicking **Focus Terminal** opens the owning workspace. Clicking the same
   action on a terminal notification opens its workspace and pane.
-- **Codex account usage.** The compact sidebar card shows account-wide Codex
-  quota windows with percent used and reset time, plus token or credit metrics
-  only when Codex provides them. It is shared across workspaces. Use
-  the refresh button for an immediate update; while the Terminal window is
-  visible it refreshes about every five minutes. The last update time remains
-  visible, and a failed refresh marks the previous values stale.
+- **AI account usage.** The compact sidebar card shows Codex quota windows,
+  reset times and available token/credit metrics, plus this month's GitHub
+  Copilot premium requests and AI credits. Copilot reporting uses the local
+  authenticated `gh` CLI and requires user-level billing access; organization
+  managed usage is not included in this user-level report. The card is shared across
+  workspaces. Use its refresh button for an immediate update; while Terminal
+  is visible it refreshes about every five minutes. The last update time stays
+  visible, and failed refreshes mark the values as possibly stale.
 - **Split titles.** The selected pane controls the workspace tab and window
   title. Titles emitted by background split panes do not replace it.
 - **Split proportions.** Divider positions are saved with the workspace as
@@ -891,8 +906,8 @@ it running, so its shells keep working.
 - **Settings ▸ Terminal.** Font family and size, the cursor shape and blink,
   the scrollback size per pane, copying selected text, hiding the pointer while
   typing, the shell command (empty starts your login shell), the quake height
-  (30–60% of the screen), the SSH profiles, the opt-in agent hooks and tmux
-  status bar visibility. Options
+  (30–60% of the screen), the SSH profiles, the opt-in agent hooks and the
+  MakiDesk tmux status bar visibility. Options
   are grouped under Appearance, Behavior and Window; SSH port entries validate
   the 1–65535 range. The terminal, its sidebar and its title bar follow the
   MakiDesk theme, and a change reaches the helper without a restart; a new

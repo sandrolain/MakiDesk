@@ -298,21 +298,31 @@ of workspaces and split panes. Because it is a separate app, quitting MakiDesk
 does not end its sessions; it appears in the Dock and ⌘Tab while its window is
 open, and it restores the workspace layout and each shell's directory on the next
 launch. When tmux is installed, each pane reconnects to its live tmux session
-after the helper quits or crashes; saved workspaces migrate to that backend.
+after the helper quits or crashes; new MakiDesk sessions use a dedicated tmux
+server, while explicitly attached sessions stay on your default server. Closing
+a pane detaches it; ending a managed session is a separate action.
 `⌘F` searches the focused pane's scrollback and shows how many matches it
-found, and an image on the clipboard is pasted as a PNG file path. An opt-in
-switch in Settings adds Claude Code and Codex hooks, so the sidebar shows which
-workspace is working, waiting or done, with the selected agent's state shown
-below the workspace list. A shared sidebar card also shows Codex account quota
-windows, reset times and any token metrics the local Codex app-server supplies;
-it updates on request and every five minutes while the Terminal window is
-visible. Click a terminal notice to return to its pane; move a
+found, and an image on the clipboard is pasted as a PNG file path.
+**Workspace ▸ Rename Workspace…** saves custom titles independently of
+shell-reported titles. An opt-in switch in Settings adds Claude Code and Codex
+hooks, so the sidebar shows which workspace is working, waiting or done, with
+the selected agent's state shown
+below the workspace list. A shared sidebar card also shows Codex quota windows
+and GitHub Copilot's monthly premium-request and AI-credit usage; it updates on
+request and every five minutes while the Terminal window is visible. Click a
+terminal notice to return to its pane; move a
 focused split into its own workspace without stopping it. `⌘N` opens a new note
-in MakiDesk Notes, and the sidebar gear opens Terminal settings. The workspace list marks
-tmux sessions separately from ordinary shells, and a right sidebar can show the
-tmux sessions outside the saved workspaces are offered as new workspaces at
-startup; any session, including one attached elsewhere, can be added from the
-sidebar. The status-bar preference applies to managed or attached sessions.
+in MakiDesk Notes, and the sidebar gear opens Terminal settings. The workspace
+list marks tmux sessions separately from ordinary shells; startup offers any
+session outside a workspace, including one attached elsewhere, to add as a
+workspace. External attachments save the session and server identity in the
+workspace; a mismatch asks you to select the session again. The **+** menu lists
+MakiDesk-managed tmux sessions and can
+reconnect, detach this helper's client or end a session. A right sidebar shows
+the focused pane's Git changes. The tmux
+status-bar preference sets the global option on the dedicated MakiDesk server
+without changing the personal server. The usage
+card also shows GitHub Copilot billing data through `gh`.
 VoiceOver reads the pane
 as a text area and dictation inserts at the cursor. The helper is embedded in
 the app bundle.

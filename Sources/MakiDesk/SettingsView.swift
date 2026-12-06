@@ -1486,7 +1486,7 @@ struct SettingsView: View {
                         TerminalController.shared.updateSettings { $0.showTmuxStatusBar = value }
                     }
                 ))
-                Text("Applies to managed sessions and sessions attached from the + menu. Attached sessions share this setting with their other tmux clients.")
+                Text("Sets the status option on your tmux server and MakiDesk’s separate server. Other clients see the setting on their server.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 LabeledContent("Shell command") {

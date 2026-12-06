@@ -63,20 +63,30 @@ identity before the outer app.
 - **tmux:** when installed, each pane uses a stable `tmux new-session -A`
   session, including default shells, SSH and Docker commands. Quitting or
   crashing the helper detaches; reopening reattaches. Explicitly closing a pane
-  or workspace ends its managed session after confirmation. Saved layouts
-  migrate to per-pane sessions on launch; orphaned managed sessions are
-  discovered if a crash preceded the layout write. The **New tmux Session** preset is
+  or workspace detaches its tmux clients, leaving the sessions alive. The
+  **+** menu has a separate action to end the focused managed session. New
+  MakiDesk sessions use the `makidesk-terminal` socket and `/dev/null` tmux
+  configuration; pre-existing saved and explicitly attached sessions stay on
+  the default socket. External attachments save the session ID, creation time
+  and server generation; a mismatch asks the user to select the session again.
+  Restored managed commands attach only and do not replay
+  their startup command if the session is gone. Saved layouts migrate to
+  per-pane sessions on launch; orphaned sessions are discovered on both
+  sockets if a crash preceded the layout write. Managed sessions retain up to
+  10,000 lines of tmux history. The **New tmux Session** preset is
   still available. Without tmux, panes use ordinary shells and do not survive
   helper termination. Common tmux paths are checked before PATH. Panes also get
   `MAKIDESK_TERMINAL=1` and `MAKIDESK_WORKSPACE_ID` in their environment.
 - **tmux and Git controls:** workspace rows distinguish tmux panes from
   ordinary shells. The + menu can list and attach tmux sessions that have no
-  attached clients, targeting them by stable session ID; an empty list is
+  attached clients by their session name; an empty list is
   distinct from a tmux command failure. Enumeration and status changes have
   bounded timeouts and output, and a newer status preference supersedes stale
-  retries. Terminal settings can show or hide tmux's status bar for managed
-  and attached sessions; on external sessions the option is shared with other
-  clients. The right sidebar shows
+  retries. Terminal settings set tmux's global status option on the dedicated
+  MakiDesk socket only; explicitly attached sessions on the default server keep
+  their existing options. The **MakiDesk tmux Sessions** menu lists
+  managed sessions with attached-client counts and actions to reconnect, detach
+  this helper's client, or end the session. The right sidebar shows
   changed and untracked files for the focused pane's Git repository as an
   expandable path tree and collapses outside a repository. For tmux panes it
   reads the live pane directory; Git status is read locally on a worker and is
@@ -86,6 +96,8 @@ identity before the outer app.
   restored from `window.json`. Changed-file rows are green for added or
   untracked files, yellow for modified or renamed files, and red for deletions.
   The helper restores whether this sidebar was open or closed on the last run.
+- **Workspace names:** use **Workspace ▸ Rename Workspace…** to set a saved
+  custom title that shell title updates do not replace.
 - **Settings and theme:** `Terminal/settings.json` (font, cursor shape and
   blink, scrollback size, selection copy, pointer hiding, shell command,
   quake height) and `Terminal/theme.json`

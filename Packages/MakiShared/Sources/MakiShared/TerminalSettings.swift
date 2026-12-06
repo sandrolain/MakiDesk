@@ -152,7 +152,7 @@ public struct TerminalSettingsDocument: Codable, Equatable, Sendable {
     public var copyOnSelect: Bool
     /// Hide the pointer as soon as typing starts.
     public var hideMouseWhileTyping: Bool
-    /// Show tmux's own status line in MakiDesk-managed sessions.
+    /// Set tmux's global status-line default and apply it to current sessions.
     public var showTmuxStatusBar: Bool
     /// Saved SSH targets offered in the helper's sidebar.
     public var sshProfiles: [TerminalSSHProfile]
