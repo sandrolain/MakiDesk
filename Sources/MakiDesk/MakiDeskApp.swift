@@ -130,6 +130,9 @@ struct MakiDeskApp: App {
             menuButton("Docker", keys: shortcutKeys(.openDocker), icon: "shippingbox") {
                 DockerController.shared.open()
             }
+            menuButton("Homebrew", icon: "leaf") {
+                HomebrewLauncher.shared.open()
+            }
             menuButton("Browser", keys: shortcutKeys(.openBrowser), icon: "safari") {
                 BrowserLauncher.shared.open()
             }

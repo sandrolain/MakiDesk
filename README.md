@@ -344,6 +344,14 @@ manage volumes and network connections, and run bulk container actions. It is a
 client for Docker Desktop, OrbStack, colima or Docker Engine, not a replacement
 engine, and it asks for no new permission.
 
+### Homebrew without the terminal
+
+**MakiDesk Homebrew** is a separate native helper for formulae and casks:
+inventory and updates, explicit upgrade and uninstall actions, cleanup,
+autoremove and a saved `Brewfile` backup. It also ranks leaf formulae that are
+likely unused using shell-history timestamps and binary access times, while
+keeping every destructive action behind confirmation.
+
 ### Notices that stay readable
 
 Results are reported by a small, themed notice. Its state tints the icon and

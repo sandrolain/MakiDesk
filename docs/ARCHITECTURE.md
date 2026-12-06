@@ -25,7 +25,7 @@ never draws a separate desktop or mirrors their content as a workspace.
 - Panels are `NSPanel`s or `NSWindow`s with `NSHostingView`/AppKit content:
   the window switcher, notes, clipboard, shelf, shortcuts reference, HUD,
   overlay and peek. Settings is the SwiftUI scene.
-- MakiDesk is one process; Notes, Terminal, Docker, Browser and BLE are separate
+- MakiDesk is one process; Notes, Terminal, Docker, Browser, BLE and Homebrew are separate
   helper apps. Notes runs the shared executable in its own process with an
   independent `NotesStore`; state lives in `WorkspaceStore` (windows, groups,
   scenes, settings),

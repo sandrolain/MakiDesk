@@ -7,6 +7,7 @@ titles, previews, notes, clipboard contents, recognized text or files anywhere.
 - [Permissions](#permissions)
 - [What is read](#what-is-read)
 - [What is stored](#what-is-stored)
+- [Homebrew](#homebrew)
 - [Docker](#docker)
 - [BLE scanner](#ble-scanner)
 - [Clipboard](#clipboard)
@@ -290,6 +291,21 @@ active screen, kept in a half-second in-memory snapshot for VoiceOver and
 dictation tools. Accessibility writes are inserted into the shell at the cursor;
 selected text comes from the terminal's own selection. The snapshot is never
 written to disk and is dropped when the pane goes away.
+
+## Homebrew
+
+The Homebrew window is a separate helper app (`com.makidesk.app.homebrew`). It
+starts `brew` in the user's local environment and reads only installed formula
+and cask inventory, outdated status, Homebrew prefix and leaf formulae. It also
+reads shell-history files and binary access timestamps to estimate whether a
+leaf formula is being used. Shell history may contain command names and
+timestamps, but MakiDesk keeps those values in memory and does not upload,
+copy or log command contents.
+
+The helper does not use `eslogger`, does not request sudo or Full Disk Access,
+and does not enable Homebrew automatic updates or analytics. Upgrade,
+uninstall, cleanup and autoremove actions run only after an explicit user
+confirmation. A Brewfile backup is written only to a user-selected location.
 
 ## Docker
 

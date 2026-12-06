@@ -111,6 +111,28 @@ tasks:
       - sh scripts/bundle-browser.sh
       - open dist/MakiDeskBrowser.app
 
+  homebrew:build:
+    desc: Build the Homebrew helper
+    cmds:
+      - swift build --package-path Homebrew
+
+  homebrew:bundle:
+    desc: Build and bundle the Homebrew helper in dist/MakiDeskHomebrew.app
+    cmds:
+      - sh scripts/bundle-homebrew.sh
+
+  homebrew:release:
+    desc: Build and bundle the Homebrew helper with the release configuration
+    cmds:
+      - sh scripts/bundle-homebrew.sh release
+
+  homebrew:run:
+    desc: Launch the bundled Homebrew helper
+    deps:
+      - homebrew:bundle
+    cmds:
+      - open dist/MakiDeskHomebrew.app
+
   ble:build:
     desc: Build the BLE scanner helper
     cmds:
@@ -162,6 +184,7 @@ tasks:
       - terminal:release
       - docker:release
       - browser:release
+      - homebrew:release
       - ble:release
     cmds:
       - task: notes:bundle
@@ -178,6 +201,8 @@ tasks:
       - cp -R "{{.ROOT_DIR}}/dist/MakiDeskDocker.app" "{{.APP_BUNDLE}}/Contents/Applications/"
       - rm -rf "{{.APP_BUNDLE}}/Contents/Applications/MakiDeskBrowser.app"
       - cp -R "{{.ROOT_DIR}}/dist/MakiDeskBrowser.app" "{{.APP_BUNDLE}}/Contents/Applications/"
+      - rm -rf "{{.APP_BUNDLE}}/Contents/Applications/MakiDeskHomebrew.app"
+      - cp -R "{{.ROOT_DIR}}/dist/MakiDeskHomebrew.app" "{{.APP_BUNDLE}}/Contents/Applications/"
       - rm -rf "{{.APP_BUNDLE}}/Contents/Applications/MakiDeskBLE.app"
       - cp -R "{{.ROOT_DIR}}/dist/MakiDeskBLE.app" "{{.APP_BUNDLE}}/Contents/Applications/"
       - plutil -extract NSBluetoothAlwaysUsageDescription raw "{{.APP_BUNDLE}}/Contents/Applications/MakiDeskBLE.app/Contents/Info.plist" >/dev/null
@@ -218,6 +243,7 @@ tasks:
         HELPER="{{.APP_BUNDLE}}/Contents/Applications/MakiDeskTerminal.app"
         DOCKER_HELPER="{{.APP_BUNDLE}}/Contents/Applications/MakiDeskDocker.app"
         BROWSER_HELPER="{{.APP_BUNDLE}}/Contents/Applications/MakiDeskBrowser.app"
+        HOMEBREW_HELPER="{{.APP_BUNDLE}}/Contents/Applications/MakiDeskHomebrew.app"
         BLE_HELPER="{{.APP_BUNDLE}}/Contents/Applications/MakiDeskBLE.app"
         NOTES_HELPER="{{.APP_BUNDLE}}/Contents/Applications/MakiDeskNotes.app"
         if security find-identity -p codesigning "$KEYCHAIN" 2>/dev/null | grep -q "$CERT_NAME"; then
@@ -230,6 +256,9 @@ tasks:
           fi
           if [ -d "$BROWSER_HELPER" ]; then
             codesign --force --deep --sign "$CERT_NAME" --keychain "$KEYCHAIN" "$BROWSER_HELPER"
+          fi
+          if [ -d "$HOMEBREW_HELPER" ]; then
+            codesign --force --deep --sign "$CERT_NAME" --keychain "$KEYCHAIN" "$HOMEBREW_HELPER"
           fi
           if [ -d "$BLE_HELPER" ]; then
             codesign --force --deep --sign "$CERT_NAME" --keychain "$KEYCHAIN" "$BLE_HELPER"
@@ -248,6 +277,9 @@ tasks:
           fi
           if [ -d "$BROWSER_HELPER" ]; then
             codesign --force --sign - -r='designated => identifier "com.makidesk.app.browser"' "$BROWSER_HELPER"
+          fi
+          if [ -d "$HOMEBREW_HELPER" ]; then
+            codesign --force --sign - -r='designated => identifier "com.makidesk.app.homebrew"' "$HOMEBREW_HELPER"
           fi
           if [ -d "$BLE_HELPER" ]; then
             codesign --force --sign - -r='designated => identifier "com.makidesk.app.ble"' "$BLE_HELPER"

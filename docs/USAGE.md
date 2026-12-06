@@ -19,6 +19,7 @@ through Accessibility.
 - [Opening applications](#opening-applications)
 - [Command box](#command-box)
 - [Terminal](#terminal)
+- [Homebrew](#homebrew)
 - [Docker](#docker)
 - [Browser](#browser)
 - [BLE scanner](#ble-scanner)
@@ -922,6 +923,22 @@ it running, so its shells keep working.
 The helper is embedded when the app is bundled (`task bundle`); a development
 `swift run` looks for `dist/MakiDeskTerminal.app`. If it is missing, the shortcut
 says so in a notice instead of failing silently.
+
+## Homebrew
+
+**Homebrew** in the menu bar opens **MakiDesk Homebrew**, a separate native
+window for formulae and casks. It lists installed formulae and casks, marks
+outdated packages, and exposes explicit upgrade and uninstall actions.
+
+- **Unused analysis** ranks leaf formulae from shell-history timestamps and
+  binary access times. The label distinguishes measured history data from
+  estimated access-time data. APFS access time is not a reliable usage log:
+  usage analysis is a hint, not proof that a package is safe to remove.
+- **Maintenance** offers cleanup of old downloads and cached versions,
+  autoremove for unused dependencies, and a **Brewfile** backup. Every
+  uninstall, cleanup and removal action requires confirmation.
+- The helper never runs `sudo`, never enables Homebrew analytics or automatic
+  updates, and does not collect or send the package inventory.
 
 ## Docker
 
