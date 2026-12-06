@@ -15,6 +15,7 @@ public struct HomebrewFormula: Identifiable, Codable, Equatable, Sendable {
     public let pinned: Bool
     public let outdated: Bool
     public let caveat: String?
+    public let homepage: String?
     public var sizeBytes: Int64
     public var installedAt: Date?
     public var binaryPaths: [String]
@@ -24,9 +25,18 @@ public struct HomebrewFormula: Identifiable, Codable, Equatable, Sendable {
     public var isLeaf: Bool
     public var dependents: [String]
 
+    public var officialURL: URL? {
+        if let homepage, let url = URL(string: homepage),
+           let scheme = url.scheme,
+           scheme == "https" || scheme == "http" {
+            return url
+        }
+        return URL(string: "https://formulae.brew.sh/formula/\(name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? name)")
+    }
+
     public init(name: String, fullName: String, description: String,
                 installedVersions: [String], installedOnRequest: Bool,
-                pinned: Bool, outdated: Bool, caveat: String?,
+                pinned: Bool, outdated: Bool, caveat: String?, homepage: String? = nil,
                 sizeBytes: Int64 = 0, installedAt: Date? = nil,
                 binaryPaths: [String] = [], lastUsedAt: Date? = nil,
                 usageCount: Int = 0, usageConfidence: UsageConfidence = .unknown,
@@ -39,6 +49,7 @@ public struct HomebrewFormula: Identifiable, Codable, Equatable, Sendable {
         self.pinned = pinned
         self.outdated = outdated
         self.caveat = caveat
+        self.homepage = homepage
         self.sizeBytes = sizeBytes
         self.installedAt = installedAt
         self.binaryPaths = binaryPaths
@@ -73,6 +84,20 @@ public struct HomebrewCask: Identifiable, Codable, Equatable, Sendable {
     public let currentVersion: String?
     public let outdated: Bool
     public let caveat: String?
+    public let homepage: String?
+
+    public init(token: String, name: String, description: String,
+                installedVersion: String?, currentVersion: String?,
+                outdated: Bool, caveat: String?, homepage: String? = nil) {
+        self.token = token
+        self.name = name
+        self.description = description
+        self.installedVersion = installedVersion
+        self.currentVersion = currentVersion
+        self.outdated = outdated
+        self.caveat = caveat
+        self.homepage = homepage
+    }
 }
 
 public struct HomebrewInventory: Codable, Equatable, Sendable {
@@ -100,6 +125,14 @@ public struct UnusedCandidate: Identifiable, Sendable {
     public let formula: HomebrewFormula
     public let unusedDays: Int?
     public let score: Int
+    public let reasons: [String]
+
+    public init(formula: HomebrewFormula, unusedDays: Int?, score: Int, reasons: [String] = []) {
+        self.formula = formula
+        self.unusedDays = unusedDays
+        self.score = score
+        self.reasons = reasons
+    }
 }
 
 public enum HomebrewAnalysis {
@@ -110,18 +143,33 @@ public enum HomebrewAnalysis {
                 max(0, Calendar.current.dateComponents([.day], from: $0, to: now).day ?? 0)
             }
             var score = 0
+            var reasons: [String] = ["It is a leaf formula, not an internal dependency."]
             if let days {
                 score += min(days, 365)
+                reasons.append("The selected \(formula.usageConfidence.title.lowercased()) usage signal indicates \(days) days since last use.")
             } else if let installedAt = formula.installedAt {
                 score += min(max(0, Calendar.current.dateComponents([.day], from: installedAt, to: now).day ?? 0), 365)
                 score += 25
+                let installedDays = max(0, Calendar.current.dateComponents([.day], from: installedAt, to: now).day ?? 0)
+                reasons.append("No usage record was found; age since installation (\(installedDays) days) is used as an estimate.")
             } else {
                 score += 10
+                reasons.append("No usage or installation date was found.")
             }
-            if formula.sizeBytes > 100_000_000 { score += 20 }
-            if formula.outdated { score += 10 }
-            if formula.installedOnRequest == false { score -= 40 }
-            return UnusedCandidate(formula: formula, unusedDays: days, score: max(0, score))
+            if formula.sizeBytes > 100_000_000 {
+                score += 20
+                reasons.append("The installed formula uses more than 100 MB.")
+            }
+            if formula.outdated {
+                score += 10
+                reasons.append("An update is available.")
+            }
+            if formula.installedOnRequest == false {
+                score -= 40
+                reasons.append("It was not recorded as explicitly requested, so a transitive dependency risk is included.")
+            }
+            return UnusedCandidate(formula: formula, unusedDays: days,
+                                   score: max(0, score), reasons: reasons)
         }.sorted {
             if $0.score != $1.score { return $0.score > $1.score }
             return $0.formula.name.localizedCaseInsensitiveCompare($1.formula.name) == .orderedAscending

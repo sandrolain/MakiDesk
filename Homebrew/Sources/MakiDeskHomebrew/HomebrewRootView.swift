@@ -6,6 +6,7 @@ struct HomebrewRootView: View {
     @State private var formulaToUninstall: HomebrewFormula?
     @State private var caskToUninstall: HomebrewCask?
     @State private var showCleanupConfirmation = false
+    @State private var selectedUnusedID: String?
     private let theme: HomebrewUITheme
 
     init(store: HomebrewStore) {
@@ -122,6 +123,10 @@ struct HomebrewRootView: View {
 
     @ViewBuilder
     private var detail: some View {
+        if store.section == .unused,
+           let candidate = store.candidates.first(where: { $0.id == selectedUnusedID }) {
+            unusedDetail(candidate)
+        } else {
         VStack(alignment: .leading, spacing: 12) {
             Text("Overview")
                 .font(.headline)
@@ -137,6 +142,7 @@ struct HomebrewRootView: View {
         .padding()
         .frame(minWidth: 260)
         .background(theme.surface)
+        }
     }
 
     private var formulaList: some View {
@@ -182,7 +188,7 @@ struct HomebrewRootView: View {
     }
 
     private var unusedList: some View {
-        List(store.candidates) { candidate in
+        List(store.candidates, selection: $selectedUnusedID) { candidate in
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(candidate.formula.name).font(.headline)
@@ -198,6 +204,90 @@ struct HomebrewRootView: View {
                     .disabled(store.isActionRunning)
             }
         }
+    }
+
+    @ViewBuilder
+    private func unusedDetail(_ candidate: UnusedCandidate) -> some View {
+        let formula = candidate.formula
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(formula.name)
+                        .font(.title3.weight(.semibold))
+                    if !formula.description.isEmpty {
+                        Text(formula.description)
+                            .foregroundStyle(theme.subtext)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                if let homepage = formula.officialURL {
+                    Link(destination: homepage) {
+                        Label("Open official page", systemImage: "safari")
+                    }
+                }
+
+                Divider()
+                Text("Why it is unused")
+                    .font(.headline)
+                ForEach(Array(candidate.reasons.enumerated()), id: \.offset) { item in
+                    Label(item.element, systemImage: "info.circle")
+                        .foregroundStyle(theme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Divider()
+                Text("Usage")
+                    .font(.headline)
+                detailRow("Last use", lastUseText(formula.lastUsedAt))
+                detailRow("Usage signal", formula.usageCount > 0
+                          ? "\(formula.usageCount) history match(es) · \(formula.usageConfidence.title)"
+                          : formula.usageConfidence.title)
+                detailRow("Estimated unused", candidate.unusedDays.map {
+                    "\($0) day(s)"
+                } ?? "Not enough data")
+                detailRow("Installed", dateText(formula.installedAt))
+
+                Divider()
+                Text("Details")
+                    .font(.headline)
+                detailRow("Version", formula.installedVersions.joined(separator: ", "))
+                detailRow("Size", byteSize(formula.sizeBytes))
+                detailRow("Requested explicitly", formula.installedOnRequest ? "Yes" : "No")
+                detailRow("Pinned", formula.pinned ? "Yes" : "No")
+                detailRow("Outdated", formula.outdated ? "Yes" : "No")
+
+                if !formula.binaryPaths.isEmpty {
+                    Text("Exposed binaries")
+                        .font(.headline)
+                    ForEach(formula.binaryPaths, id: \.self) { path in
+                        Text((path as NSString).lastPathComponent)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(theme.subtext)
+                    }
+                }
+
+                if let caveat = formula.caveat, !caveat.isEmpty {
+                    Divider()
+                    Text("Caveats")
+                        .font(.headline)
+                    Text(caveat)
+                        .font(.caption)
+                        .foregroundStyle(theme.subtext)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Button(role: .destructive) {
+                    formulaToUninstall = formula
+                } label: {
+                    Label("Uninstall", systemImage: "trash")
+                }
+                .disabled(store.isActionRunning)
+            }
+            .padding()
+        }
+        .frame(minWidth: 300)
+        .background(theme.surface)
     }
 
     private var maintenanceView: some View {
@@ -236,6 +326,39 @@ struct HomebrewRootView: View {
             Spacer()
             Text(value).monospacedDigit()
         }
+    }
+
+    private func detailRow(_ title: String, _ value: String) -> some View {
+        HStack(alignment: .top) {
+            Text(title)
+                .foregroundStyle(theme.subtext)
+                .frame(width: 110, alignment: .leading)
+            Text(value)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func lastUseText(_ date: Date?) -> String {
+        guard let date else { return "No data" }
+        return date.formatted(date: .abbreviated, time: .shortened)
+    }
+
+    private func dateText(_ date: Date?) -> String {
+        guard let date else { return "Unknown" }
+        return date.formatted(date: .abbreviated, time: .omitted)
+    }
+
+    private func byteSize(_ bytes: Int64) -> String {
+        if bytes <= 0 { return "Unknown" }
+        let units = ["B", "KB", "MB", "GB", "TB"]
+        var size = Double(bytes)
+        var unit = 0
+        while size >= 1024, unit < units.count - 1 {
+            size /= 1024
+            unit += 1
+        }
+        return String(format: "%.1f %@", size, units[unit])
     }
 
     private func icon(for section: HomebrewSection) -> String {

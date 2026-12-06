@@ -57,4 +57,25 @@ final class HomebrewAnalysisTests: XCTestCase {
         )
         XCTAssertTrue(candidates.isEmpty)
     }
+
+    func testCandidateIncludesReasonAndOfficialFallbackURL() {
+        let formula = HomebrewFormula(
+            name: "sample-tool",
+            fullName: "sample-tool",
+            description: "A sample tool",
+            installedVersions: ["1.0"],
+            installedOnRequest: true,
+            pinned: false,
+            outdated: false,
+            caveat: nil,
+            isLeaf: true
+        )
+        let candidates = HomebrewAnalysis.candidates(
+            HomebrewInventory(formulas: [formula])
+        )
+
+        XCTAssertEqual(candidates.count, 1)
+        XCTAssertFalse(candidates[0].reasons.isEmpty)
+        XCTAssertEqual(candidates[0].formula.officialURL?.host, "formulae.brew.sh")
+    }
 }

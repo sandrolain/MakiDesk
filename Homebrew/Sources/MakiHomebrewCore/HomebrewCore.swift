@@ -164,6 +164,7 @@ private func parseFormulas(_ json: String, leafNames: Set<String>) -> [HomebrewF
         let pinned = entry["pinned"] as? Bool ?? false
         let outdated = entry["outdated"] as? Bool ?? false
         let caveat = entry["caveats"] as? String
+        let homepage = entry["homepage"] as? String
         let installed = (entry["installed"] as? [[String: Any]]) ?? []
         let versions = installed.compactMap { $0["version"] as? String }
         let installedOnRequest = installed.contains { $0["installed_on_request"] as? Bool == true }
@@ -176,6 +177,7 @@ private func parseFormulas(_ json: String, leafNames: Set<String>) -> [HomebrewF
             pinned: pinned,
             outdated: outdated,
             caveat: caveat,
+            homepage: homepage,
             isLeaf: leafNames.contains(name)
         )
         if let first = installed.first,
@@ -210,12 +212,30 @@ private func parseCasks(_ output: String, outdatedJSON: String) -> [HomebrewCask
     return casks
 }
 
+private func directorySize(at url: URL) -> Int64 {
+    guard let enumerator = FileManager.default.enumerator(
+        at: url,
+        includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .totalFileAllocatedSizeKey],
+        options: [.skipsHiddenFiles]
+    ) else { return 0 }
+    var bytes: Int64 = 0
+    for case let fileURL as URL in enumerator {
+        guard let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey,
+                                                                  .fileSizeKey,
+                                                                  .totalFileAllocatedSizeKey]),
+              values.isRegularFile == true else { continue }
+        bytes += Int64(values.totalFileAllocatedSize ?? values.fileSize ?? 0)
+    }
+    return bytes
+}
+
 private func enrichFormulas(_ formulas: inout [HomebrewFormula], cli: HomebrewCLI, prefix: String) {
     let now = Date()
     for index in formulas.indices {
         let name = formulas[index].name
         let cellar = (prefix as NSString).deletingLastPathComponent + "/Cellar"
         let formulaRoot = (cellar as NSString).appendingPathComponent(name)
+        formulas[index].sizeBytes = directorySize(at: URL(fileURLWithPath: formulaRoot))
         if let values = try? FileManager.default.contentsOfDirectory(atPath: formulaRoot),
            let newest = values.compactMap({ value -> URL? in
                let url = URL(fileURLWithPath: formulaRoot).appendingPathComponent(value)

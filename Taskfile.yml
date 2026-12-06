@@ -304,6 +304,7 @@ tasks:
     cmds:
       - pkill -x "{{.APP_NAME}}" || true
       - pkill -x "MakiDeskDocker" || true
+      - pkill -x "MakiDeskHomebrew" || true
       - pkill -x "MakiTerminal" || true
       - pkill -x "MakiDeskBrowser" || true
       - pkill -x "MakiDeskBLE" || true

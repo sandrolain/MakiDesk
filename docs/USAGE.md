@@ -934,6 +934,10 @@ outdated packages, and exposes explicit upgrade and uninstall actions.
   binary access times. The label distinguishes measured history data from
   estimated access-time data. APFS access time is not a reliable usage log:
   usage analysis is a hint, not proof that a package is safe to remove.
+  Select a candidate to see the last estimated or measured use, the reasons
+  behind the score, installation and package details, exposed binaries and
+  caveats. The details pane links to the project's official page or to its
+  Formulae page on formulae.brew.sh.
 - **Maintenance** offers cleanup of old downloads and cached versions,
   autoremove for unused dependencies, and a **Brewfile** backup. Every
   uninstall, cleanup and removal action requires confirmation.
