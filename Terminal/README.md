@@ -83,8 +83,9 @@ identity before the outer app.
   distinct from a tmux command failure. Enumeration and status changes have
   bounded timeouts and output, and a newer status preference supersedes stale
   retries. Terminal settings set tmux's global status option on the dedicated
-  MakiDesk socket only; explicitly attached sessions on the default server keep
-  their existing options. The **MakiDesk tmux Sessions** menu lists
+  MakiDesk socket and pass the preference into new managed sessions; explicitly
+  attached sessions on the default server keep their existing options. The
+  **MakiDesk tmux Sessions** menu lists
   managed sessions with attached-client counts and actions to reconnect, detach
   this helper's client, or end the session. The right sidebar shows
   changed and untracked files for the focused pane's Git repository as an

@@ -440,6 +440,12 @@ public enum TmuxSession {
         case .success:
             publishStatusResult(.success(()), requestKey: requestKey,
                                 generation: generation, completion: completion)
+        case let .failure(.commandFailed(_, diagnostic))
+            where TmuxProcessRunner.isNoServerDiagnostic(diagnostic)
+                || TmuxProcessRunner.isMissingSessionDiagnostic(diagnostic):
+            // The session may not exist yet when a new terminal surface starts.
+            publishStatusResult(.success(()), requestKey: requestKey,
+                                generation: generation, completion: completion)
         case let .failure(error):
             if shouldRetry(error), attempt < maximumStatusRetries,
                statusRequestIsCurrent(requestKey, generation: generation) {
@@ -536,7 +542,8 @@ public enum TmuxSession {
                                shellCommand: String? = nil,
                                environment: [String: String] = [:],
                                socketName: String? = nil,
-                               referenceID: UUID? = nil) -> String {
+                               referenceID: UUID? = nil,
+                               statusBarVisible: Bool? = nil) -> String {
         let cleaned = sessionName.filter {
             $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_")
         }
@@ -558,6 +565,10 @@ public enum TmuxSession {
         if let managedIdentity {
             managedOptions = " \\; set-option -s exit-unattached off \\; set-option -g destroy-unattached off \\; set-option -g history-limit \(managedHistoryLimit) \\; set-option -t \(safe) @makidesk_session_ref \(managedIdentity.uuidString)"
         }
+        if socketName == managedSocketName, let statusBarVisible {
+            let value = statusBarVisible ? "on" : "off"
+            managedOptions += " \\; set-option -g status \(value) \\; set-option -t \(safe) status \(value)"
+        }
         guard let shellCommand,
               shellCommand.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else {
             return attach + managedOptions
@@ -571,10 +582,12 @@ public enum TmuxSession {
                                environment: [String: String] = [:],
                                executable: String? = nil,
                                socketName: String? = nil,
-                               referenceID: UUID? = nil) -> String {
+                               referenceID: UUID? = nil,
+                               statusBarVisible: Bool? = nil) -> String {
         command(sessionName: name(for: paneID), executable: executable,
                 shellCommand: shellCommand, environment: environment,
-                socketName: socketName, referenceID: referenceID)
+                socketName: socketName, referenceID: referenceID,
+                statusBarVisible: statusBarVisible)
     }
 
     /// Builds an attach command for a session known to exist. Unlike

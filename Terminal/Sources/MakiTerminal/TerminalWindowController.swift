@@ -980,7 +980,8 @@ final class TerminalWindowController: NSWindowController,
                                    environment: ["MAKIDESK_TERMINAL": "1",
                                                  "MAKIDESK_WORKSPACE_ID": workspaceID.uuidString],
                                    executable: executable,
-                                   socketName: TmuxSession.managedSocketName)
+                                   socketName: TmuxSession.managedSocketName,
+                                   statusBarVisible: terminalSettings.showTmuxStatusBar)
     }
 
     private func scheduleSave() {
@@ -1516,7 +1517,8 @@ final class TerminalWindowController: NSWindowController,
             sessionName: name,
             environment: ["MAKIDESK_TERMINAL": "1",
                           "MAKIDESK_WORKSPACE_ID": id.uuidString],
-            socketName: TmuxSession.managedSocketName
+            socketName: TmuxSession.managedSocketName,
+            statusBarVisible: terminalSettings.showTmuxStatusBar
         ),
                              for: workspace.focusedPane)
         workspaces.append(workspace)
