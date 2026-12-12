@@ -423,7 +423,8 @@ message envelope, length-prefixed framing and the socket location. The workspace
 model and its persistence live in `MakiTerminalCore`, which is free of AppKit.
 Ghostty config reloads keep the previous config alive through app and live-surface
 updates, then free it; shutdown frees the app and current config after detaching
-all surfaces.
+all surfaces. Helper socket writes have a one-second send timeout; a MakiDesk peer
+that stops reading is disconnected instead of blocking the IPC queue or quit.
 Terminal build tasks prepare the pinned xcframework through
 `scripts/fetch-ghosttykit.sh`: static-library filenames and matching plist
 paths are normalized to the `lib` prefix required by Xcode 26 SwiftPM.

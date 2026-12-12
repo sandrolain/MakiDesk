@@ -27,6 +27,15 @@ final class TerminalIPCServer {
     private var decoder = TerminalFrameDecoder()
     private var running = false
 
+    /// Mirrors `clientFD >= 0` for callers off the queue (the menu's `hasClient`),
+    /// so they never wait on the IPC queue.
+    private let connectionLock = NSLock()
+    private var connected = false
+
+    /// Bounds a write to a peer that stopped reading. Without it the queue
+    /// blocks forever, and so does `stop()` on the main thread.
+    private static let sendTimeout = timeval(tv_sec: 1, tv_usec: 0)
+
     /// Main-queue callbacks. The app delegate wires them to its windows.
     var onShowMain: (() -> Void)?
     var onHideMain: (() -> Void)?
@@ -76,7 +85,7 @@ final class TerminalIPCServer {
     /// Whether MakiDesk is connected right now; menu actions use it to decide
     /// between an in-app request and offering to launch MakiDesk.
     var hasClient: Bool {
-        queue.sync { clientFD >= 0 }
+        connectionLock.withLock { connected }
     }
 
     /// Asks MakiDesk to open its Settings window on the Terminal page.
@@ -215,7 +224,11 @@ final class TerminalIPCServer {
         var noSignal: Int32 = 1
         setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &noSignal,
                    socklen_t(MemoryLayout<Int32>.size))
+        var sendTimeout = Self.sendTimeout
+        setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &sendTimeout,
+                   socklen_t(MemoryLayout<timeval>.size))
         clientFD = client
+        connectionLock.withLock { connected = true }
         decoder.reset()
 
         let source = DispatchSource.makeReadSource(fileDescriptor: client, queue: queue)
@@ -248,6 +261,7 @@ final class TerminalIPCServer {
     private func disconnectClient() {
         let fd = clientFD
         clientFD = -1
+        connectionLock.withLock { connected = false }
         clientSource?.cancel()
         clientSource = nil
         if fd >= 0 { close(fd) }
@@ -316,16 +330,21 @@ final class TerminalIPCServer {
 
     private func send(_ message: TerminalMessage) {
         guard clientFD >= 0, let data = try? TerminalWire.frame(message) else { return }
-        data.withUnsafeBytes { raw in
-            guard let base = raw.baseAddress else { return }
+        let complete = data.withUnsafeBytes { raw -> Bool in
+            guard let base = raw.baseAddress else { return false }
             var offset = 0
             while offset < raw.count {
                 let written = Darwin.send(clientFD, base.advanced(by: offset),
                                           raw.count - offset, 0)
-                if written <= 0 { break }
+                if written < 0, errno == EINTR { continue }
+                if written <= 0 { return false }
                 offset += written
             }
+            return true
         }
+        // A timed-out write may leave a partial frame behind, and the stream
+        // cannot be resynchronised after that. Drop the peer instead.
+        if complete == false { disconnectClient() }
     }
 
     // MARK: - Peer

@@ -101,8 +101,13 @@ final class GhosttyRuntime {
             guard let runtime = GhosttyRuntime.shared,
                   let surface = runtime.focusedSurface,
                   let content else { return }
+            // `content` is only guaranteed for the duration of this callback, so
+            // copy it before completing the request on the main queue.
+            let text = String(cString: content)
             DispatchQueue.main.async {
-                ghostty_surface_complete_clipboard_request(surface, content, state, true)
+                text.withCString {
+                    ghostty_surface_complete_clipboard_request(surface, $0, state, true)
+                }
             }
         }
         runtime.write_clipboard_cb = { _, _, contents, count, _ in
