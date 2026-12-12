@@ -68,36 +68,58 @@ enum DropzoneShortcutCatalog {
         process.standardOutput = stdout
         process.standardError = stderr
 
+        // Both pipes are drained concurrently: reading stdout to EOF first would
+        // block forever if the command filled stderr, and a child that keeps the
+        // pipe open would never reach EOF.
+        let exited = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in exited.signal() }
+        let output = PipeBuffer()
+        let errors = PipeBuffer()
         do {
             try process.run()
         } catch {
             return .failure(Failure(message: "Could not run shortcuts: \(error.localizedDescription)"))
         }
 
-        // The list is normally ~60 ms. The watchdog only releases a stuck
-        // process; it is not a polling loop.
-        let watchdog = DispatchWorkItem {
-            if process.isRunning { process.terminate() }
+        let readers = DispatchGroup()
+        DispatchQueue.global(qos: .utility).async(group: readers) {
+            output.data = stdout.fileHandleForReading.readDataToEndOfFile()
         }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout, execute: watchdog)
+        DispatchQueue.global(qos: .utility).async(group: readers) {
+            errors.data = stderr.fileHandleForReading.readDataToEndOfFile()
+        }
 
-        let output = stdout.fileHandleForReading.readDataToEndOfFile()
-        let errors = stderr.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        watchdog.cancel()
+        // The list is normally ~60 ms. The deadline is enforced on exit, not on
+        // EOF, so a stuck or misbehaving child is always released.
+        if exited.wait(timeout: .now() + timeout) == .timedOut {
+            process.terminate()
+            return .failure(Failure(message: "The shortcuts command did not answer in time."))
+        }
+        if readers.wait(timeout: .now() + Self.readGrace) == .timedOut {
+            return .failure(Failure(message: "The shortcuts command output could not be read."))
+        }
 
         if process.terminationReason == .uncaughtSignal {
             return .failure(Failure(message: "The shortcuts command did not answer in time."))
         }
         guard process.terminationStatus == 0 else {
-            let message = String(data: errors, encoding: .utf8)?
+            let message = String(data: errors.data, encoding: .utf8)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return .failure(Failure(message: message.isEmpty
                 ? "shortcuts list failed (exit \(process.terminationStatus))."
                 : "shortcuts list failed: \(message)"))
         }
-        return .success(parse(String(data: output, encoding: .utf8) ?? ""))
+        return .success(parse(String(data: output.data, encoding: .utf8) ?? ""))
     }
+
+    /// Holds one pipe's output. Written by a reader before its group leaves,
+    /// and read only after the group has completed, so no lock is needed.
+    private final class PipeBuffer {
+        var data = Data()
+    }
+
+    /// Extra time for the pipes to reach EOF after the process has exited.
+    private static let readGrace: TimeInterval = 2
 
     /// The prefill appended to `shortcuts run <UUID>` for what the zone accepts.
     /// `{paths}` is a whole token: with several items it becomes several
