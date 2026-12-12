@@ -50,6 +50,12 @@ final class WindowInventoryTests: XCTestCase {
         XCTAssertNotEqual(result[0].id, "7-idx0")
     }
 
+    func testReusedWindowNumberForNewElementGetsFreshIdentity() {
+        let result = WindowIndex.reconcile(previous: [window("7-cg5", elementPID: 101)],
+                                           discovered: [window("7-cg5", elementPID: 102)])
+        XCTAssertNotEqual(result[0].id, "7-cg5")
+    }
+
     func testUnavailableApplicationKeepsKnownWindowsWithoutDuplicatingFreshResults() {
         let first = window("A", elementPID: 101)
         let second = window("B", elementPID: 102)

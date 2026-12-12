@@ -120,7 +120,7 @@ final class CommandRouterTests: XCTestCase {
         .centerCycle, .center, .phi, .toggleFullScreen, .minimize,
         .gridLayout, .spiralLayout, .suggestLayout, .contentLayout,
         .switchWindows, .switchWindowsBack, .searchWindows,
-        .toggleNotes, .clipboardHistory, .toggleShelf,
+        .openNotes, .clipboardHistory, .toggleShelf,
         .recognizeText, .sampleColor, .measureArea,
         .openSettings, .openKeyboardShortcuts, .openScreenshots, .openPorts,
         .toggleFocusBorder, .toggleMiniMap, .toggleFocusDim, .toggleChecklist,

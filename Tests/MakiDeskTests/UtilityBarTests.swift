@@ -436,7 +436,7 @@ final class BarItemCatalogTests: XCTestCase {
 
     func testTheCatalogCarriesTheFourEverydayPanels() {
         let actions = BarItemCatalog.utility.compactMap(\.shortcutAction)
-        XCTAssertTrue(actions.contains(.toggleNotes))
+        XCTAssertTrue(actions.contains(.openNotes))
         XCTAssertTrue(actions.contains(.clipboardHistory))
         XCTAssertTrue(actions.contains(.toggleShelf))
         XCTAssertTrue(actions.contains(.newTimer))
