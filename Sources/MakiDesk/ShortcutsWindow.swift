@@ -322,7 +322,7 @@ struct ShortcutsView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(theme.subtext)
                 TextField("", text: $query,
-                          prompt: Text("Search by command or key").foregroundColor(theme.subtext))
+                          prompt: Text("Search by command or key").foregroundStyle(theme.subtext))
                     .textFieldStyle(.plain)
                     .foregroundStyle(theme.text)
                     .tint(theme.accent)

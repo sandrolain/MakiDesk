@@ -4,7 +4,7 @@ import MakiDockerCore
 func dockerTableHeader(_ title: String, theme: DockerUITheme) -> Text {
     Text(title)
         .font(.callout.weight(.medium))
-        .foregroundColor(theme.text)
+        .foregroundStyle(theme.text)
 }
 
 struct DockerSectionSearch: View {

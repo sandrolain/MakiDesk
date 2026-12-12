@@ -310,7 +310,7 @@ private struct MiniMapView: View {
                     let title = titleForCaption(captionWindow, width: size.width)
                     let captionCenter = CGPoint(x: size.width / 2, y: mapAreaHeight + captionHeight / 2)
                     context.draw(
-                        Text(title).font(.system(size: 11, weight: .semibold)).foregroundColor(theme.text),
+                        Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(theme.text),
                         at: captionCenter,
                         anchor: .center
                     )
