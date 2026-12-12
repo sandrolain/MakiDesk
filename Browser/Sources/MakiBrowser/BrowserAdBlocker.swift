@@ -11,7 +11,8 @@ final class BrowserAdBlocker {
     static let identifier = "makidesk-browser-starter-v1"
 
     private var cached: WKContentRuleList?
-    private var prepared = false
+    /// The attempt in flight, so concurrent callers wait for one compile.
+    private var pending: Task<WKContentRuleList?, Never>?
 
     /// The common networks that appear in display and tracking calls. This is
     /// deliberately domain-level: it cannot hide elements, but it stops the
@@ -81,23 +82,30 @@ final class BrowserAdBlocker {
     ]
 
     /// Compiles once and returns the list. A failure is not fatal: the browser
-    /// works without a blocker and the UI can say so.
+    /// works without a blocker and the UI can say so. Only a success is cached;
+    /// a failed attempt is retried by the next call. Concurrent callers share the
+    /// attempt already in flight.
     func prepare() async -> WKContentRuleList? {
-        if prepared { return cached }
-        prepared = true
+        if let cached { return cached }
+        if let pending { return await pending.value }
+        let attempt = Task { await self.build() }
+        pending = attempt
+        let list = await attempt.value
+        pending = nil
+        cached = list
+        return list
+    }
 
+    private func build() async -> WKContentRuleList? {
         guard let store = WKContentRuleListStore.default() else { return nil }
 
         if let existing = await lookup(store) {
-            cached = existing
             return existing
         }
 
         guard let json = Self.rulesJSON() else { return nil }
         do {
-            let list = try await compile(store, json: json)
-            cached = list
-            return list
+            return try await compile(store, json: json)
         } catch {
             BrowserLog.store.error("browser blocker: compile failed -> \(error.localizedDescription, privacy: .public)")
             return nil

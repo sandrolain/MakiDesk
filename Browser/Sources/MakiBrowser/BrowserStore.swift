@@ -1446,7 +1446,9 @@ final class BrowserStore {
                                          selectedTabID: persistentSelection,
                                          sidebarWidth: sidebarWidth,
                                          expandedSidebarWidth: expandedSidebarWidth)
-        _ = tabStore.save(payload)
+        if tabStore.save(payload) == false {
+            BrowserLog.store.error("browser tabs: flush failed; open tabs were not persisted")
+        }
     }
 }
 

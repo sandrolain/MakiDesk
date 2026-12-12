@@ -37,12 +37,20 @@ final class BrowserFaviconProvider {
         }
 
         do {
-            let (data, response) = try await session.data(from: url)
+            let (stream, response) = try await session.bytes(from: url)
             if let http = response as? HTTPURLResponse,
                (200...299).contains(http.statusCode) == false {
                 return nil
             }
-            guard data.count <= 512 * 1024 else { return nil }
+            // Refuse oversized icons before reading the body, and stop reading as
+            // soon as the limit is crossed when the server omits the length.
+            let limit = 512 * 1024
+            guard response.expectedContentLength <= limit else { return nil }
+            var data = Data()
+            for try await byte in stream {
+                data.append(byte)
+                guard data.count <= limit else { return nil }
+            }
 
             let result = await Task.detached(priority: .utility) {
                 Self.decode(data)
