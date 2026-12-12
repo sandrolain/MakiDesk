@@ -237,9 +237,11 @@ private struct CommandBoxView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(Array(model.suggestions.enumerated()), id: \.element.id) { index, entry in
-                            suggestionRow(entry, selected: index == model.selection)
-                                .id(entry.id)
-                                .onTapGesture { onPick(entry) }
+                            Button { onPick(entry) } label: {
+                                suggestionRow(entry, selected: index == model.selection)
+                            }
+                            .buttonStyle(.plain)
+                            .id(entry.id)
                         }
                     }
                     .padding(.horizontal, 8)

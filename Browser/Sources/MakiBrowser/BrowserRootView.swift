@@ -791,7 +791,8 @@ private struct BrowserTabRow: View {
         .contextMenu { menu }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityLabel)
-        .accessibilityAddTraits(selected ? [.isSelected] : [])
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { store.select(tab.id) }
     }
 
     @ViewBuilder

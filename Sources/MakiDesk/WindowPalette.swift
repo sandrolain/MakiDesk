@@ -1947,29 +1947,9 @@ struct PaletteView: View {
                                     .onContinuousHover { phase in
                                         if case .active = phase { onHoverCard(index) }
                                     }
-                                    .onTapGesture {
-                                        // ⌥-click keeps the window sharp under
-                                        // the focus dim and leaves the palette
-                                        // open, so several windows can be picked
-                                        // in one visit (T62).
-                                        let optionHeld = NSApp.currentEvent?
-                                            .modifierFlags.contains(.option)
-                                            ?? NSEvent.modifierFlags.contains(.option)
-                                        if model.mode == .browse, optionHeld {
-                                            onToggleVeilWindow(window.id)
-                                            return
-                                        }
-                                        // In browse mode, with a group being
-                                        // edited, a click adds or removes the
-                                        // window from it; otherwise it opens
-                                        // the window (which is what a click on
-                                        // a search result should always do).
-                                        if model.mode == .browse, model.selectedGroupSlot != nil {
-                                            onToggleGroupMember(window.id)
-                                        } else {
-                                            onActivate(window.id)
-                                        }
-                                    }
+                                    .onTapGesture { chooseCard(window) }
+                                    .accessibilityAddTraits(.isButton)
+                                    .accessibilityAction { chooseCard(window) }
                             }
                         }
                         // Fixed-width cards keep every preview box at the screen's
@@ -2273,34 +2253,36 @@ struct PaletteView: View {
         return VStack(alignment: .leading, spacing: 5) {
             // The tap lives on the top line only, so the Recall/Reset buttons
             // below it keep their own, unambiguous clicks.
-            HStack(spacing: 8) {
-                Text("\(row.slot)")
-                    .font(.system(size: 12 * scale, weight: .bold).monospacedDigit())
-                    .frame(width: 16, alignment: .leading)
-                    .foregroundStyle(model.theme.text)
-                // Filled when this group is the scene on screen (T15), clear
-                // otherwise, so the row keeps its width either way.
-                Circle()
-                    .fill(row.isOnScreen ? model.theme.accent : Color.clear)
-                    .frame(width: 5 * scale, height: 5 * scale)
-                    .help(row.isOnScreen ? "On screen now" : "")
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(row.displayName)
-                        .font(.system(size: 12 * scale, weight: .medium))
-                        .lineLimit(1)
+            Button { onSelectGroup(row.slot) } label: {
+                HStack(spacing: 8) {
+                    Text("\(row.slot)")
+                        .font(.system(size: 12 * scale, weight: .bold).monospacedDigit())
+                        .frame(width: 16, alignment: .leading)
                         .foregroundStyle(model.theme.text)
-                    Text("⌃⌥\(row.slot)")
-                        .font(.system(size: 9.5 * scale).monospaced())
-                        .foregroundStyle(model.theme.subtext)
+                    // Filled when this group is the scene on screen (T15), clear
+                    // otherwise, so the row keeps its width either way.
+                    Circle()
+                        .fill(row.isOnScreen ? model.theme.accent : Color.clear)
+                        .frame(width: 5 * scale, height: 5 * scale)
+                        .help(row.isOnScreen ? "On screen now" : "")
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(row.displayName)
+                            .font(.system(size: 12 * scale, weight: .medium))
+                            .lineLimit(1)
+                            .foregroundStyle(model.theme.text)
+                        Text("⌃⌥\(row.slot)")
+                            .font(.system(size: 9.5 * scale).monospaced())
+                            .foregroundStyle(model.theme.subtext)
+                    }
+                    Spacer(minLength: 4)
+                    Text("\(row.memberCount)")
+                        .font(.system(size: 11 * scale, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(row.memberCount > 0 ? model.theme.text
+                                                             : model.theme.subtext.opacity(0.55))
                 }
-                Spacer(minLength: 4)
-                Text("\(row.memberCount)")
-                    .font(.system(size: 11 * scale, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(row.memberCount > 0 ? model.theme.text
-                                                         : model.theme.subtext.opacity(0.55))
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
-            .onTapGesture { onSelectGroup(row.slot) }
+            .buttonStyle(.plain)
 
             if isSelected {
                 HStack(spacing: 6) {
@@ -2494,6 +2476,26 @@ struct PaletteView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .help(title)
+    }
+
+    /// Click (or VoiceOver press) on a card: ⌥-click keeps the window sharp under
+    /// the focus dim and leaves the palette open, so several windows can be
+    /// picked in one visit (T62). In browse mode, with a group being edited, a
+    /// click adds or removes the window from it; otherwise it opens the window
+    /// (which is what a click on a search result should always do).
+    private func chooseCard(_ window: ActionableWindow) {
+        let optionHeld = NSApp.currentEvent?
+            .modifierFlags.contains(.option)
+            ?? NSEvent.modifierFlags.contains(.option)
+        if model.mode == .browse, optionHeld {
+            onToggleVeilWindow(window.id)
+            return
+        }
+        if model.mode == .browse, model.selectedGroupSlot != nil {
+            onToggleGroupMember(window.id)
+        } else {
+            onActivate(window.id)
+        }
     }
 
     private func activateSelection() {

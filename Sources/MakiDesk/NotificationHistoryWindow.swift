@@ -180,6 +180,12 @@ struct NotificationHistoryView: View {
                                 selectedID = notice.id
                                 copy(notice)
                             }
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityAction {
+                                selection = index
+                                selectedID = notice.id
+                            }
+                            .accessibilityAction(named: "Copy") { copy(notice) }
                     }
                 }
                 .padding(.horizontal, 12)

@@ -415,11 +415,13 @@ struct ClipboardView: View {
             ScrollView(.vertical) {
                 LazyVStack(spacing: 6) {
                     ForEach(model.visibleEntries) { item in
-                        ClipboardRow(entry: item.entry, selected: item.index == model.selection,
-                                     theme: model.theme, onShelf: onShelf,
-                                     onTogglePin: onTogglePin)
-                            .id(item.entry.id)
-                            .onTapGesture { onPick(item.entry) }
+                        Button { onPick(item.entry) } label: {
+                            ClipboardRow(entry: item.entry, selected: item.index == model.selection,
+                                         theme: model.theme, onShelf: onShelf,
+                                         onTogglePin: onTogglePin)
+                        }
+                        .buttonStyle(.plain)
+                        .id(item.entry.id)
                     }
                 }
                 .padding(12)
