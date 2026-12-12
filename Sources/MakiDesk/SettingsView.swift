@@ -235,7 +235,7 @@ struct SettingsView: View {
     @State private var excludedAppsText = ""
     /// Owned here, not by the section, so switching sections does not throw
     /// away a draft.
-    @StateObject private var dropzoneEditor = DropzoneEditorModel()
+    @State private var dropzoneEditor = DropzoneEditorModel()
 
     private static let gapOptions: [Double] = [0, 2, 4, 8, 12, 16, 24, 32, 48, 64]
 

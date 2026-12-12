@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 
 /// Editable state of the Dropzones tab (T44).
@@ -8,17 +7,18 @@ import Foundation
 /// name and a command line, and every change to the command asks for a new
 /// confirmation on the next drop. Keeping this out of the view also makes the
 /// list operations testable with a temporary `DropzoneStore`.
-final class DropzoneEditorModel: ObservableObject {
-    @Published private(set) var snapshot: DropzoneStore.Snapshot
-    @Published var zones: [DropzoneConfig]
-    @Published var selection: UUID?
-    @Published var errorMessage: String?
-    @Published private(set) var statusMessage: String?
+@Observable
+final class DropzoneEditorModel {
+    private(set) var snapshot: DropzoneStore.Snapshot
+    var zones: [DropzoneConfig]
+    var selection: UUID?
+    var errorMessage: String?
+    private(set) var statusMessage: String?
 
-    @Published private(set) var shortcuts: [DropzoneShortcut] = []
-    @Published private(set) var shortcutsError: String?
-    @Published private(set) var isLoadingShortcuts = false
-    @Published private(set) var shortcutsLoaded = false
+    private(set) var shortcuts: [DropzoneShortcut] = []
+    private(set) var shortcutsError: String?
+    private(set) var isLoadingShortcuts = false
+    private(set) var shortcutsLoaded = false
 
     private let store: DropzoneStore
     private var savedZones: [DropzoneConfig]

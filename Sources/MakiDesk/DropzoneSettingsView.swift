@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -10,7 +9,7 @@ import UniformTypeIdentifiers
 /// hold many zones, and both need to stay visible. This is the only Settings tab
 /// that is not inside the window's scroll view.
 struct DropzoneSettingsView: View {
-    @ObservedObject var model: DropzoneEditorModel
+    @Bindable var model: DropzoneEditorModel
     @Environment(\.paletteTheme) private var theme
 
     @State private var showingShortcuts = false

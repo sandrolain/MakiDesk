@@ -136,6 +136,9 @@ struct DropzoneListRow: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .onTapGesture(perform: onSelect)
+        // Not a Button: the row contains a Menu. VoiceOver can still select it.
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { onSelect() }
         .help(commandSummary)
     }
 
@@ -212,7 +215,7 @@ struct DropzoneShortcutPicker: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.paletteTheme) private var theme
 
-    @ObservedObject var model: DropzoneEditorModel
+    let model: DropzoneEditorModel
     let onPick: (DropzoneShortcut) -> Void
 
     @State private var query = ""
