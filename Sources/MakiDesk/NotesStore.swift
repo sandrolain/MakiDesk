@@ -56,6 +56,8 @@ struct Note: Identifiable, Equatable, Sendable {
     /// A compact reference survives restart without retaining a second copy
     /// of a potentially large external file.
     var externalBaselineDigest: Data? = nil
+    /// Follows the file across renames and moves; the path is only a fallback.
+    var externalBookmark: Data? = nil
     var externalEncoding: UInt
     var languageID: String
     var cursor: Int
@@ -310,7 +312,9 @@ final class NotesStore {
                             languageID: meta?.language ?? "plain", cursor: meta?.cursor ?? 0,
                             createdAt: created, updatedAt: modified, lastUsedAt: meta?.lastUsedAt ?? Date())
             if let path = meta?.externalPath {
-                note.externalURL = URL(fileURLWithPath: path)
+                let resolved = Self.resolveExternalFile(bookmark: meta?.externalBookmark, fallbackPath: path)
+                note.externalURL = resolved.url
+                note.externalBookmark = resolved.bookmark
                 note.externalEncoding = meta?.encoding ?? String.Encoding.utf8.rawValue
                 note.externalBaselineDigest = meta?.externalBaselineDigest
                 if readExternalBaselines {
@@ -321,6 +325,25 @@ final class NotesStore {
         }
         loaded.sort { $0.updatedAt > $1.updatedAt }
         return LoadedSnapshot(notes: loaded, session: session)
+    }
+
+    /// Creates a bookmark that follows the file if it is renamed or moved.
+    nonisolated static func makeExternalBookmark(for url: URL) -> Data? {
+        try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
+    }
+
+    /// Resolves the saved bookmark, falling back to the saved path when there is
+    /// none or it no longer resolves. A stale bookmark is refreshed.
+    nonisolated static func resolveExternalFile(bookmark: Data?, fallbackPath: String) -> (url: URL, bookmark: Data?) {
+        let fallback = (url: URL(fileURLWithPath: fallbackPath).standardizedFileURL, bookmark: Data?.none)
+        guard let bookmark else { return fallback }
+        var stale = false
+        guard let url = try? URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope],
+                                 relativeTo: nil, bookmarkDataIsStale: &stale) else {
+            return fallback
+        }
+        let standardized = url.standardizedFileURL
+        return (standardized, stale ? makeExternalBookmark(for: standardized) ?? bookmark : bookmark)
     }
 
     nonisolated private static func readTitlePreview(at url: URL) -> String? {
@@ -611,6 +634,7 @@ final class NotesStore {
                         languageID: NotesLanguage.forFile(url).rawValue, cursor: 0,
                         createdAt: now, updatedAt: now, lastUsedAt: now)
         note.externalBaselineDigest = Self.externalDigest(text)
+        note.externalBookmark = Self.makeExternalBookmark(for: url.standardizedFileURL)
         notes.insert(note, at: 0)
         openTabs.append(note.id)
         selectedTab = note.id
@@ -642,6 +666,7 @@ final class NotesStore {
             defer { if accessed { standardizedURL.stopAccessingSecurityScopedResource() } }
             var encoding = String.Encoding.utf8.rawValue
             let text = Self.readText(at: standardizedURL, encoding: &encoding)
+            let bookmark = text == nil ? nil : Self.makeExternalBookmark(for: standardizedURL)
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 guard let text else {
@@ -663,6 +688,7 @@ final class NotesStore {
                                 languageID: NotesLanguage.forFile(standardizedURL).rawValue, cursor: 0,
                                 createdAt: now, updatedAt: now, lastUsedAt: now)
                 note.externalBaselineDigest = Self.externalDigest(text)
+                note.externalBookmark = bookmark
                 self.notes.insert(note, at: 0)
                 self.openTabs.append(note.id)
                 self.selectedTab = note.id
@@ -805,11 +831,13 @@ final class NotesStore {
         try writeExternal(text, url, String.Encoding.utf8.rawValue)
         try write(notes[index])
         notes[index].externalURL = url.standardizedFileURL
+        notes[index].externalBookmark = Self.makeExternalBookmark(for: url.standardizedFileURL)
         notes[index].externalBaseline = text
         notes[index].externalBaselineDigest = Self.externalDigest(text)
         notes[index].externalEncoding = String.Encoding.utf8.rawValue
-        if notes[index].languageID == NotesLanguage.plain.rawValue {
-            notes[index].languageID = NotesLanguage.forFile(url).rawValue
+        let fileLanguage = NotesLanguage.forFile(url)
+        if fileLanguage != .plain {
+            notes[index].languageID = fileLanguage.rawValue
         }
         notes[index].updatedAt = Date()
         scheduleSession()
@@ -840,15 +868,18 @@ final class NotesStore {
         let draftDirectory = directory
         let writer = self.writeExternal
         draftIOQueue.async { [weak self] in
+            var bookmark: Data?
             let result = Result<Void, Error> {
                 guard association.matches(associationRevision) else { throw CancellationError() }
                 let accessed = standardizedURL.startAccessingSecurityScopedResource()
                 defer { if accessed { standardizedURL.stopAccessingSecurityScopedResource() } }
                 try writer(snapshot.text, standardizedURL,
                            String.Encoding.utf8.rawValue)
+                bookmark = Self.makeExternalBookmark(for: standardizedURL)
                 guard association.matches(associationRevision) else { throw CancellationError() }
                 try Self.writeDraft(snapshot, to: draftDirectory)
             }
+            let savedBookmark = bookmark
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 guard association.matches(associationRevision) else {
@@ -857,11 +888,13 @@ final class NotesStore {
                 }
                 if case .success = result, let currentIndex = self.noteIndex(id: id) {
                     self.notes[currentIndex].externalURL = standardizedURL
+                    self.notes[currentIndex].externalBookmark = savedBookmark
                     self.notes[currentIndex].externalBaseline = snapshot.text
                     self.notes[currentIndex].externalBaselineDigest = Self.externalDigest(snapshot.text)
                     self.notes[currentIndex].externalEncoding = String.Encoding.utf8.rawValue
-                    if self.notes[currentIndex].languageID == NotesLanguage.plain.rawValue {
-                        self.notes[currentIndex].languageID = NotesLanguage.forFile(standardizedURL).rawValue
+                    let fileLanguage = NotesLanguage.forFile(standardizedURL)
+                    if fileLanguage != .plain {
+                        self.notes[currentIndex].languageID = fileLanguage.rawValue
                     }
                     if self.draftRevision[id, default: 0] == revision {
                         self.notes[currentIndex].updatedAt = Date()
@@ -1276,6 +1309,8 @@ final class NotesStore {
             var title: String?
             var externalBaselineDigest: Data?
             var lastUsedAt: Date?
+            /// Optional so sessions written before bookmarks existed still decode.
+            var externalBookmark: Data?
         }
         var notes: [Meta]
         var tabs: [UUID]
@@ -1307,7 +1342,7 @@ final class NotesStore {
             Session.Meta(id: note.id, language: note.languageID, cursor: note.cursor,
                          externalPath: note.externalURL?.path, encoding: note.externalEncoding,
                          title: note.title, externalBaselineDigest: note.externalBaselineDigest,
-                         lastUsedAt: note.lastUsedAt)
+                         lastUsedAt: note.lastUsedAt, externalBookmark: note.externalBookmark)
         }
         return Session(notes: metas, tabs: openTabs, selected: selectedTab,
                        frame: windowFrame, anchor: anchor, cleanClose: cleanClose)

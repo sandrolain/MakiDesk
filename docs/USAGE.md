@@ -478,8 +478,9 @@ keeps your work even when you never save it to a file.
   stay in the list and can be opened again.
 - **Float** releases a panel docked by an earlier version. Its window size and
   position are remembered.
-- **External files** opened as drafts survive a restart; if the file moves or
-  disappears, the draft stays and is marked *Not available* / *file missing*.
+- **External files** opened as drafts survive a restart and follow the file when it
+  is renamed or moved within the same volume; if it cannot be found, the draft stays
+  and is marked *Not available* / *file missing*.
 - **Text sent to Notes** from OCR or the shelf arrives as a **new note** and
   opens the Notes app; the note you were editing is left untouched, and empty text
   creates nothing. The clipboard panel's paste fallback still goes at the

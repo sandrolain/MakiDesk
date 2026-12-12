@@ -315,6 +315,30 @@ final class NotesStoreTests: XCTestCase {
         XCTAssertFalse(restored.isDirty)
     }
 
+    func testExternalNoteFollowsRenamedFileAfterRestart() throws {
+        let dir = try makeDirectory()
+        let file = dir.appendingPathComponent("outside.txt")
+        try "original".write(to: file, atomically: true, encoding: .utf8)
+
+        let store = NotesStore(directory: dir.appendingPathComponent("Notes"))
+        let note = try store.openExternal(file)
+        store.flush()
+
+        let renamed = dir.appendingPathComponent("renamed.txt")
+        try FileManager.default.moveItem(at: file, to: renamed)
+
+        let reloaded = NotesStore(directory: dir.appendingPathComponent("Notes"))
+        reloaded.loadIfNeeded()
+        let restored = try XCTUnwrap(reloaded.note(id: note.id))
+        XCTAssertEqual(restored.externalURL?.standardizedFileURL.path, renamed.standardizedFileURL.path)
+    }
+
+    func testResolveExternalFileFallsBackToPathWithoutBookmark() {
+        let resolved = NotesStore.resolveExternalFile(bookmark: nil, fallbackPath: "/tmp/notes/a.txt")
+        XCTAssertEqual(resolved.url.path, "/tmp/notes/a.txt")
+        XCTAssertNil(resolved.bookmark)
+    }
+
     func testSavingExternalNotePreservesChangesMadeOutsideMakiDesk() throws {
         let dir = try makeDirectory()
         let file = dir.appendingPathComponent("shared.txt")
