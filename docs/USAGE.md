@@ -960,13 +960,16 @@ sections; **Cleanup** has no search field.
   still running, it asks before quitting.
 
 - **Containers.** The list groups containers by Compose project and puts
-  containers without a project under **Standalone**. Compose groups start
-  collapsed; open one with its chevron, and its containers are indented under
-  it. Within a Compose group the project prefix is omitted from container names
-  and rows sort by the displayed name. **Sort by** changes the order within
-  each group by name, state, CPU or memory. **Filter** narrows the list by
-  container state, health-check status and Compose/Standalone source; the
-  default state filter follows **Show stopped containers** in Settings.
+  containers without a project under **Standalone**. A Compose group opens the
+  first time it appears, including projects started while the window is open;
+  close it with its chevron and it stays closed until reopened. Its containers
+  are indented under it. Within a Compose group the project prefix is omitted
+  from container names and rows sort by the displayed name. A selection follows
+  a container that is recreated (for example by `docker compose up --force-recreate`),
+  matched by container name, so it stays selected under its new ID. **Sort by**
+  changes the order within each group by name, state, CPU or memory. **Filter**
+  narrows the list by container state, health-check status and Compose/Standalone
+  source; the default state filter follows **Show stopped containers** in Settings.
   Containers without a Compose project appear directly in the list, with no
   group header. The group menu stops the project's running containers by ID,
   even when its Compose files are missing. Starting, restarting or deleting a
@@ -1031,7 +1034,9 @@ sections; **Cleanup** has no search field.
   includes the inspected ports, environment, mounts and restart policy, but
   does not reproduce every daemon option such as resource limits or custom
   network aliases.
-- **Logs and stats.** Logs stream with `docker logs --follow`; **Follow** and
+- **Logs and stats.** Logs stream with `docker logs --follow`, render ANSI
+  terminal colors and bold text, and keep escape codes out of the display;
+  **Follow** and
   **Timestamps** restart the stream; timestamps, clear and restart are grouped
   under the log actions menu. The field filters the lines already received, and
   the buffer is bounded (20,000 lines by default) so a chatty container cannot
@@ -1039,8 +1044,9 @@ sections; **Cleanup** has no search field.
   the container is running; after a transient failure it labels the retained
   values as the last sample. Container inventory keeps the last complete
   refresh time when a later refresh fails, so retained lists are identified as
-  potentially stale. A manual refresh requested during an active read runs once
-  after that read finishes; repeated requests coalesce.
+  potentially stale. A refresh requested during an active read, including an
+  automatic refresh, runs once after that read finishes; repeated requests
+  coalesce.
 - **Terminal.** **Terminal** opens a workspace in **MakiDesk Terminal** running
   `docker exec -it <container> <shell>`. The shell defaults to `sh` and can be
   changed in the Docker window's settings. MakiDesk must be running to relay the

@@ -113,10 +113,16 @@ final class DockerStore {
         didSet { updateRefreshLoop() }
     }
     var selectedContainerID: String?
+    /// Multi-selection shown in the list. It lives here, not in the view, so a
+    /// refresh can move it to a recreated container.
+    var selectedContainerIDs: Set<String> = []
     var selectedImageID: String?
     var selectedVolumeID: String?
     var selectedNetworkID: String?
     var expandedGroups: Set<String> = []
+    /// Group IDs already seen by a refresh. A group seen for the first time
+    /// is expanded once; after that the user's open/close choice is kept.
+    var knownGroupIDs: Set<String> = []
     var settings = DockerSettingsDocument.defaults
     var theme = DockerUITheme()
     var isSettingsPresented = false
@@ -262,7 +268,11 @@ final class DockerStore {
                 try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
                 if Task.isCancelled { break }
                 guard let self else { return }
-                await self.refreshAll()
+                // A timer tick can land while a previous inventory is still
+                // reading. Keep one pending pass so changes made during that
+                // read are visible on the next cycle, just like a manual
+                // refresh request.
+                await self.refreshAll(queueIfBusy: true)
             }
         }
     }
@@ -336,9 +346,13 @@ final class DockerStore {
         do {
             let list = try await reader.containers()
             guard currentGeneration == generation else { return }
+            let previous = containers
             containers = list
             groups = DockerGrouping.groups(list)
-            reconcileContainerSelection()
+            let newGroupIDs = Set(groups.map(\.id)).subtracting(knownGroupIDs)
+            expandedGroups.formUnion(newGroupIDs)
+            knownGroupIDs.formUnion(newGroupIDs)
+            reconcileContainerSelection(previous: previous)
         } catch {
             firstError = firstError ?? error.localizedDescription
         }
@@ -434,10 +448,16 @@ final class DockerStore {
             || text.contains("no such file or directory")
     }
 
-    private func reconcileContainerSelection() {
-        guard let selectedContainerID else { return }
-        if containers.contains(where: { $0.id == selectedContainerID }) == false {
-            self.selectedContainerID = nil
+    /// Follows a recreated container to its new ID (same name) and drops
+    /// selections whose container is gone.
+    private func reconcileContainerSelection(previous: [DockerContainer]) {
+        selectedContainerIDs = DockerContainerSelection.resolve(
+            selectedContainerIDs, previous: previous, current: containers
+        )
+        if let selectedContainerID {
+            self.selectedContainerID = DockerContainerSelection.resolve(
+                selectedContainerID, previous: previous, current: containers
+            )
         }
     }
 
@@ -462,8 +482,8 @@ final class DockerStore {
         }
     }
 
-    /// Groups start collapsed. Only an explicit expansion is remembered for
-    /// the session, so a newly discovered project also starts folded.
+    /// A Compose group is expanded the first time it is discovered; after that
+    /// the user's choice is kept, so a group the user closed stays closed.
     func isGroupCollapsed(_ id: String) -> Bool {
         expandedGroups.contains(id) == false
     }

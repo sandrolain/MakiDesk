@@ -333,7 +333,9 @@ the app bundle.
 are grouped by Compose project, with start/stop/restart/delete and a terminal
 that opens in MakiDesk Terminal; images, volumes and networks show their size and
 usage with filters for state, health, usage and resource type; each resource
-section has its own search field. Logs and stats update while you watch them.
+section has its own search field. Container groups refresh automatically while
+the Docker window is visible, and streamed logs display ANSI colors and bold
+text. Stats update while you watch them.
 The container detail adds process lists and an attention summary for unhealthy,
 restarting or otherwise unavailable containers. The overview links common
 published HTTP/HTTPS ports to the default browser and the image reference to

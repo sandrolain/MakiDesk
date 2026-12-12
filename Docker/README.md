@@ -18,8 +18,10 @@ The helper is built into `dist/MakiDeskDocker.app` and copied into
 
 - Containers grouped by Compose project and by Standalone, with start, stop,
   restart, pause, kill, delete, logs, stats, inspect and a terminal; filter by
-  state, health and source. Published common HTTP/HTTPS ports link to the
-  default browser from the container overview.
+  state, health and source. Container inventory refreshes automatically while
+  the window is visible; streamed logs display ANSI colors and bold text.
+  Published common HTTP/HTTPS ports link to the default browser from the
+  container overview.
 - Images, volumes and networks with size, usage, specific filters and safe
   removal.
 - Cleanup with a preview, `docker system prune` and the destructive

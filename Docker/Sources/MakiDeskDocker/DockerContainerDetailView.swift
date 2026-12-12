@@ -411,7 +411,8 @@ struct DockerLogsTabView: View {
 
             DockerTextView(text: logs.filteredText,
                            theme: store.theme,
-                           followsOutput: logs.following && logs.isFollowingOutput)
+                           followsOutput: logs.following && logs.isFollowingOutput,
+                           ansiFormatted: true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             Divider().overlay(store.theme.border)

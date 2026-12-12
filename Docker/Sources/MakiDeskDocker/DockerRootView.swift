@@ -312,7 +312,6 @@ struct DockerConnectionFooter: View {
 struct DockerContainersView: View {
     @Bindable var store: DockerStore
     @State private var sortOrder: DockerContainerSortOrder = .name
-    @State private var selectedIDs: Set<String> = []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -354,21 +353,21 @@ struct DockerContainersView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(store.theme.surface)
             }
-            if selectedIDs.isEmpty == false {
+            if store.selectedContainerIDs.isEmpty == false {
                 HStack {
-                    Text("\(selectedIDs.count) selected")
+                    Text("\(store.selectedContainerIDs.count) selected")
                         .font(.callout)
                         .foregroundStyle(store.theme.subtext)
                     Button("Start", systemImage: "play.fill") {
-                        store.performBulk(.start, ids: selectedIDs)
+                        store.performBulk(.start, ids: store.selectedContainerIDs)
                     }
                         .disabled(selectedContainers.contains(where: \.isStopped) == false)
                     Button("Stop", systemImage: "stop.fill") {
-                        store.performBulk(.stop, ids: selectedIDs)
+                        store.performBulk(.stop, ids: store.selectedContainerIDs)
                     }
                         .disabled(selectedContainers.contains(where: { $0.isRunning || $0.isPaused }) == false)
                     Button("Delete", systemImage: "trash", role: .destructive) {
-                        store.performBulk(.remove, ids: selectedIDs)
+                        store.performBulk(.remove, ids: store.selectedContainerIDs)
                     }
                     Spacer()
                 }
@@ -436,7 +435,7 @@ struct DockerContainersView: View {
                         : "Change the search or filters."
                 )
             } else {
-                List(selection: $selectedIDs) {
+                List(selection: $store.selectedContainerIDs) {
                     if standaloneContainers.isEmpty == false {
                         ForEach(standaloneContainers) { container in
                             containerRow(container, indent: 0)
@@ -461,7 +460,7 @@ struct DockerContainersView: View {
                 .scrollContentBackground(.hidden)
                 .listRowBackground(store.theme.background)
                 .environment(\.colorScheme, store.theme.isDark ? .dark : .light)
-                .onChange(of: selectedIDs) { _, ids in
+                .onChange(of: store.selectedContainerIDs) { _, ids in
                     if let current = store.selectedContainerID, ids.contains(current) == false {
                         store.selectedContainerID = ids.sorted().first
                     } else if store.selectedContainerID == nil {
@@ -470,10 +469,10 @@ struct DockerContainersView: View {
                 }
                 .onChange(of: filteredContainerIDs) { _, visibleIDs in
                     let visibleSet = Set(visibleIDs)
-                    selectedIDs.formIntersection(visibleSet)
+                    store.selectedContainerIDs.formIntersection(visibleSet)
                     if let current = store.selectedContainerID,
                        visibleSet.contains(current) == false {
-                        store.selectedContainerID = selectedIDs.sorted().first
+                        store.selectedContainerID = store.selectedContainerIDs.sorted().first
                     }
                 }
             }
@@ -500,7 +499,7 @@ struct DockerContainersView: View {
     }
 
     private var selectedContainers: [DockerContainer] {
-        store.containers.filter { selectedIDs.contains($0.id) }
+        store.containers.filter { store.selectedContainerIDs.contains($0.id) }
     }
 
     private func reveal(_ container: DockerContainer) {
@@ -514,7 +513,7 @@ struct DockerContainersView: View {
         }) {
             store.expandedGroups.insert(group.id)
         }
-        selectedIDs = [container.id]
+        store.selectedContainerIDs = [container.id]
         store.selectedContainerID = container.id
     }
 
@@ -526,7 +525,7 @@ struct DockerContainersView: View {
 
     @ViewBuilder
     private func containerRow(_ container: DockerContainer, indent: CGFloat) -> some View {
-        let isSelected = selectedIDs.contains(container.id)
+        let isSelected = store.selectedContainerIDs.contains(container.id)
         DockerContainerRow(store: store, container: container)
             .padding(.leading, indent)
             .tag(container.id)

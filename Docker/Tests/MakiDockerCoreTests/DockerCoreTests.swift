@@ -127,4 +127,32 @@ final class DockerCoreTests: XCTestCase {
         XCTAssertTrue(coalescer.takePendingRequest())
         XCTAssertFalse(coalescer.takePendingRequest())
     }
+
+    func testSelectionFollowsRecreatedContainerByName() {
+        let before = [
+            DockerContainer(id: "old-api", name: "shop-api-1", image: "api", state: .running,
+                            status: "Up", health: .none),
+            DockerContainer(id: "db", name: "shop-db-1", image: "db", state: .running,
+                            status: "Up", health: .none),
+        ]
+        let after = [
+            DockerContainer(id: "new-api", name: "shop-api-1", image: "api", state: .running,
+                            status: "Up", health: .none),
+            DockerContainer(id: "db", name: "shop-db-1", image: "db", state: .running,
+                            status: "Up", health: .none),
+        ]
+        XCTAssertEqual(DockerContainerSelection.resolve(["old-api", "db"], previous: before, current: after),
+                       ["new-api", "db"])
+        XCTAssertEqual(DockerContainerSelection.resolve("old-api", previous: before, current: after),
+                       "new-api")
+    }
+
+    func testSelectionDropsContainersThatAreGoneWithoutAReplacement() {
+        let before = [
+            DockerContainer(id: "tmp", name: "batch-1", image: "batch", state: .exited,
+                            status: "Exited", health: .none),
+        ]
+        XCTAssertEqual(DockerContainerSelection.resolve(["tmp"], previous: before, current: []), [])
+        XCTAssertNil(DockerContainerSelection.resolve("tmp", previous: before, current: []))
+    }
 }

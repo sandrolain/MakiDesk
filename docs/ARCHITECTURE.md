@@ -746,7 +746,8 @@ terminal socket.
 list as it arrives, so the first paint does not wait for disk usage; a generation
 check discards a superseded result, and the refresh task exists only while the
 window is visible and the app is active. `DockerRefreshCoalescer` retains at
-most one manual or post-action refresh requested during an active read. A
+most one manual, automatic or post-action refresh requested during an active
+read. A
 successful complete read updates `lastUpdated`; a later partial failure keeps
 that timestamp so the UI can mark retained inventory as potentially stale.
 `DockerAttention` derives unhealthy, restarting, dead and unknown-state items
@@ -755,7 +756,9 @@ unhealthy health values are suppressed when every member of that Compose group
 is stopped. One `DockerInspectModel` per selected container loads once at the
 detail-pane level and shares its generation-checked result between Overview and
 Inspect, so switching tabs does not clear or duplicate the request. Logs are
-a separate `DockerLogStream` process with a bounded `DockerLogBuffer`; stats
+a separate `DockerLogStream` process with a bounded `DockerLogBuffer`; the log
+viewer incrementally parses ANSI SGR colors and bold styling while retaining
+the raw buffer for filtering and copying. Stats
 poll only while their tab is visible and retain the last sample with a stale
 indicator on a transient miss. The Processes tab uses Docker's top command at
 a slow interval only while visible, and `DockerProcessParsing` preserves the
