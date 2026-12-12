@@ -154,7 +154,7 @@ final class TerminalSurfaceView: NSView, NSTextInputClient {
         defer { free(directoryStorage) }
 
         guard let created = ghostty_surface_new(app, &config) else {
-            NSLog("MakiTerminal: ghostty_surface_new returned nil")
+            NSLog("MakiDeskTerminal: ghostty_surface_new returned nil")
             return
         }
         surface = created

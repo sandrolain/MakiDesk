@@ -164,15 +164,15 @@ final class TerminalAppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             switch result {
             case .started:
-                NSLog("MakiTerminal IPC: server listening")
+                NSLog("MakiDeskTerminal IPC: server listening")
                 break
             case .alreadyRunning:
-                NSLog("MakiTerminal IPC: another helper already owns the socket")
+                NSLog("MakiDeskTerminal IPC: another helper already owns the socket")
                 // Another helper owns the socket; this launch is a duplicate.
                 self.suppressQuitConfirmation = true
                 NSApp.terminate(nil)
             case let .failed(message):
-                NSLog("MakiTerminal IPC: server startup failed: \(message)")
+                NSLog("MakiDeskTerminal IPC: server startup failed: \(message)")
                 let alert = NSAlert()
                 alert.alertStyle = .warning
                 alert.messageText = "Terminal integration is unavailable"

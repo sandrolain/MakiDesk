@@ -16,7 +16,7 @@ BIN_DIR="$(swift build --package-path "$ROOT/Terminal" -c "$CONFIG" --show-bin-p
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/MakiTerminal" "$APP/Contents/MacOS/MakiTerminal"
+cp "$BIN_DIR/MakiDeskTerminal" "$APP/Contents/MacOS/MakiDeskTerminal"
 mkdir -p "$APP/Contents/Resources/bin"
 cp "$BIN_DIR/makidesk" "$APP/Contents/Resources/bin/makidesk"
 chmod +x "$APP/Contents/Resources/bin/makidesk"

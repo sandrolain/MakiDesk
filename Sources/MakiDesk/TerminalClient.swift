@@ -445,7 +445,7 @@ final class TerminalController {
     private func isTerminalHelper(_ app: NSRunningApplication?) -> Bool {
         guard let app else { return false }
         if app.bundleIdentifier == TerminalIdentity.bundleIdentifier { return true }
-        return app.executableURL?.lastPathComponent == "MakiTerminal"
+        return app.executableURL?.lastPathComponent == "MakiDeskTerminal"
     }
 
     deinit {

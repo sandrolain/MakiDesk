@@ -5,7 +5,7 @@ import Foundation
 ///
 /// Ghostty exposes the terminal's foreground process id, which is the process
 /// group the shell puts in front. The shell itself sits just below the `login`
-/// wrapper (`MakiTerminal → login → zsh → command`); without the wrapper it is
+/// wrapper (`MakiDeskTerminal → login → zsh → command`); without the wrapper it is
 /// the helper's direct child. A deeper foreground process is a command, an
 /// equal one is the idle shell.
 ///

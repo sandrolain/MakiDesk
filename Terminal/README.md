@@ -24,7 +24,7 @@ To run without the user's zsh startup files (useful when they ask for
 `~/Downloads` or network access):
 
 ```sh
-MAKIDESK_SPIKE_CLEAN_SHELL=1 dist/MakiDeskTerminal.app/Contents/MacOS/MakiTerminal
+MAKIDESK_SPIKE_CLEAN_SHELL=1 dist/MakiDeskTerminal.app/Contents/MacOS/MakiDeskTerminal
 ```
 
 The bundle is ad-hoc signed by the script; `task sign` signs it with the project
@@ -230,7 +230,7 @@ GhosttyKit from upstream; the study lists this as a risk.
 
 - `MakiTerminalCore`: pure workspace/split model and `TerminalLayoutStore`;
   tested without AppKit or Ghostty.
-- `MakiTerminal`: AppKit window, sidebar, split container, Ghostty host, IPC
+- `MakiTerminal` (product `MakiDeskTerminal`): AppKit window, sidebar, split container, Ghostty host, IPC
   server.
 - `../Packages/MakiShared`: message envelope, framing and socket path, the
   `makidesk` CLI path and the agent-hook merge, linked by both apps.

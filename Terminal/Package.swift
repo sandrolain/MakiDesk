@@ -10,7 +10,7 @@ let package = Package(
         .macOS("26.0"),
     ],
     products: [
-        .executable(name: "MakiTerminal", targets: ["MakiTerminal"]),
+        .executable(name: "MakiDeskTerminal", targets: ["MakiTerminal"]),
         .executable(name: "makidesk", targets: ["makidesk"]),
     ],
     dependencies: [
