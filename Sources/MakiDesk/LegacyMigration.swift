@@ -35,8 +35,10 @@ enum LegacyMigration {
     }
 
     /// Moves `Application Support/<old>` to `Application Support/<new>` when the
-    /// new folder does not exist yet. Anything left in place is left on purpose:
-    /// a half-moved folder is worse than a copy that can be re-done.
+    /// new folder does not exist yet. When both exist, the legacy contents are
+    /// merged into the new folder without overwriting anything: items with the
+    /// same name are left in the legacy folder and counted in the log, so their
+    /// data is never lost. A failed move returns `false`, so the marker is not set.
     @discardableResult
     static func migrateFolder(from oldName: String, to newName: String, in base: URL? = nil) -> Bool {
         let fileManager = FileManager.default
@@ -45,15 +47,57 @@ enum LegacyMigration {
                 .appendingPathComponent("Library/Application Support", isDirectory: true)
         let old = root.appendingPathComponent(oldName, isDirectory: true)
         let new = root.appendingPathComponent(newName, isDirectory: true)
-        guard fileManager.fileExists(atPath: old.path),
-              !fileManager.fileExists(atPath: new.path) else { return true }
+        guard fileManager.fileExists(atPath: old.path) else { return true }
+        if fileManager.fileExists(atPath: new.path) {
+            return mergeContents(of: old, into: new, fileManager: fileManager)
+        }
         do {
             try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
             try fileManager.moveItem(at: old, to: new)
             return true
         } catch {
-            MakiLog.store.error("migration: could not move legacy folder -> \(error.localizedDescription, privacy: .public)")
+            MakiLog.store.error("migration: could not move the legacy folder")
             return false
         }
+    }
+
+    /// Moves every legacy item that has no counterpart in `destination`. Directories
+    /// present on both sides are merged recursively. Returns `false` only when a
+    /// move failed, so a retry on the next launch can finish the job.
+    private static func mergeContents(of source: URL, into destination: URL, fileManager: FileManager) -> Bool {
+        guard let items = try? fileManager.contentsOfDirectory(
+            at: source, includingPropertiesForKeys: [.isDirectoryKey], options: []
+        ) else {
+            MakiLog.store.error("migration: could not list the legacy folder")
+            return false
+        }
+        var complete = true
+        var conflicts = 0
+        for item in items {
+            let target = destination.appendingPathComponent(item.lastPathComponent)
+            let isDirectory = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+            guard fileManager.fileExists(atPath: target.path) else {
+                do { try fileManager.moveItem(at: item, to: target) } catch {
+                    complete = false
+                    MakiLog.store.error("migration: could not move a legacy item")
+                }
+                continue
+            }
+            var targetIsDirectory: ObjCBool = false
+            if isDirectory, fileManager.fileExists(atPath: target.path, isDirectory: &targetIsDirectory),
+               targetIsDirectory.boolValue {
+                complete = mergeContents(of: item, into: target, fileManager: fileManager) && complete
+                // Remove the legacy directory only once it is empty.
+                if (try? fileManager.contentsOfDirectory(atPath: item.path))?.isEmpty == true {
+                    try? fileManager.removeItem(at: item)
+                }
+            } else {
+                conflicts += 1
+            }
+        }
+        if conflicts > 0 {
+            MakiLog.store.notice("migration: kept \(conflicts, privacy: .public) conflicting legacy item(s) in the old folder")
+        }
+        return complete
     }
 }
