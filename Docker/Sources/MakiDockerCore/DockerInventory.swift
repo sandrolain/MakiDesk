@@ -208,6 +208,32 @@ public enum DockerContainerOrdering {
     }
 }
 
+/// One category of objects that a prune scope removes, with the estimated
+/// bytes they hold.
+public struct DockerPruneLine: Equatable, Sendable {
+    public let title: String
+    public let count: Int
+    public let bytes: Int64
+
+    public init(title: String, count: Int, bytes: Int64) {
+        self.title = title
+        self.count = count
+        self.bytes = bytes
+    }
+}
+
+/// Reads the reclaimed-space summary that Docker prints after a prune.
+public enum DockerPruneOutput {
+    /// Returns the last `Total reclaimed space` line (system, image, volume,
+    /// container and network prunes) or the `Total:` line printed by
+    /// `builder prune`.
+    public static func reclaimedSummary(_ stdout: String) -> String? {
+        stdout.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .last { $0.hasPrefix("Total reclaimed space") || $0.hasPrefix("Total:") }
+    }
+}
+
 /// What a prune would remove, computed from the current inventory. It is an
 /// estimate: Docker has no dry-run for `system prune`.
 public struct DockerPrunePlan: Equatable, Sendable {
@@ -233,58 +259,82 @@ public struct DockerPrunePlan: Equatable, Sendable {
         containersReclaimableBytes = diskUsage.containers.reclaimableBytes ?? 0
     }
 
-    public var estimatedBytes: Int64 {
-        imageBytes(unusedImages) + volumeBytes + containersReclaimableBytes
-            + (buildCache.reclaimableBytes ?? 0)
+    /// Lines that make up one prune scope. `all` only affects the single
+    /// resource modes; `.basic` and `.all` are the aggregate scopes.
+    public func lines(for mode: DockerPruneMode, all: Bool = false) -> [DockerPruneLine] {
+        switch mode {
+        case .basic:
+            return [containerLine, imageLine(all: false), buildCacheLine(all: false), networkLine]
+        case .all:
+            return [containerLine, imageLine(all: true), volumeLine(all: true), networkLine,
+                    buildCacheLine(all: true)]
+        case .containers:
+            return [containerLine]
+        case .images:
+            return [imageLine(all: all)]
+        case .volumes:
+            return [volumeLine(all: all)]
+        case .networks:
+            return [networkLine]
+        case .buildCache:
+            return [buildCacheLine(all: all)]
+        }
+    }
+
+    public func estimatedBytes(for mode: DockerPruneMode, all: Bool = false) -> Int64 {
+        lines(for: mode, all: all).reduce(0) { $0 + $1.bytes }
+    }
+
+    public func estimatedSize(for mode: DockerPruneMode, all: Bool = false) -> String {
+        DockerFormatting.size(estimatedBytes(for: mode, all: all))
     }
 
     public var estimatedSize: String {
-        DockerFormatting.size(estimatedBytes)
+        estimatedSize(for: .all)
     }
 
-    public func estimatedBytes(for mode: DockerPruneMode) -> Int64 {
-        switch mode {
-        case .basic:
-            return imageBytes(danglingImages) + containersReclaimableBytes
-                + (buildCache.reclaimableBytes ?? 0)
-        case .all:
-            return estimatedBytes
-        case .containers:
-            return containersReclaimableBytes
-        case .images:
-            return imageBytes(unusedImages)
-        case .volumes:
-            return volumeBytes
-        case .networks:
-            return 0
-        case .buildCache:
-            return buildCache.reclaimableBytes ?? 0
-        }
+    /// Bulleted breakdown for confirmations. Lines that remove nothing are
+    /// omitted, and an empty scope reads as "Nothing to remove".
+    public func summary(for mode: DockerPruneMode, all: Bool = false) -> String {
+        let present = lines(for: mode, all: all).filter { $0.count > 0 }
+        guard present.isEmpty == false else { return "Nothing to remove." }
+        return present.map { line in
+            "• \(line.title): \(line.count) · \(DockerFormatting.size(line.bytes))"
+        }.joined(separator: "\n")
     }
 
-    public func estimatedSize(for mode: DockerPruneMode) -> String {
-        DockerFormatting.size(estimatedBytes(for: mode))
+    private var containerLine: DockerPruneLine {
+        DockerPruneLine(title: "Stopped containers",
+                        count: stoppedContainers.count,
+                        bytes: containersReclaimableBytes)
     }
 
-    public func estimatedSize(for mode: DockerPruneMode, all: Bool) -> String {
-        let bytes: Int64
-        switch mode {
-        case .images:
-            bytes = all ? imageBytes(unusedImages) : imageBytes(danglingImages)
-        case .volumes:
-            let eligible = unusedVolumes.filter { all || $0.isAnonymous }
-            bytes = eligible.compactMap { DockerFormatting.bytes(from: $0.size ?? "0B") }
-                .reduce(0, +)
-        default:
-            bytes = estimatedBytes(for: mode)
-        }
-        return DockerFormatting.size(bytes)
+    private var networkLine: DockerPruneLine {
+        DockerPruneLine(title: "Unused networks", count: unusedNetworks.count, bytes: 0)
     }
 
-    private var volumeBytes: Int64 {
-        unusedVolumes.compactMap {
-            DockerFormatting.bytes(from: $0.size ?? "0B")
-        }.reduce(0, +)
+    private func imageLine(all: Bool) -> DockerPruneLine {
+        let images = all ? unusedImages : danglingImages
+        return DockerPruneLine(title: all ? "Unused images" : "Dangling images",
+                               count: images.count,
+                               bytes: imageBytes(images))
+    }
+
+    private func volumeLine(all: Bool) -> DockerPruneLine {
+        let volumes = all ? unusedVolumes : unusedVolumes.filter(\.isAnonymous)
+        let bytes = volumes.compactMap { DockerFormatting.bytes(from: $0.size ?? "0B") }
+            .reduce(0, +)
+        return DockerPruneLine(title: all ? "Unused volumes" : "Anonymous volumes",
+                               count: volumes.count,
+                               bytes: bytes)
+    }
+
+    /// The build-cache size is the total unused cache, because Docker does not
+    /// expose which records a dangling-only prune would select.
+    private func buildCacheLine(all: Bool) -> DockerPruneLine {
+        DockerPruneLine(title: all ? "Unused build cache" : "Dangling build cache",
+                        count: buildCache.items.filter { $0.inUse == false }.count,
+                        bytes: buildCache.reclaimableBytes ?? 0)
     }
 
     private func imageBytes(_ images: [DockerImage]) -> Int64 {

@@ -710,59 +710,27 @@ final class DockerStore {
         }
     }
 
-    func prune(_ mode: DockerPruneMode) {
+    /// Runs a prune scope. `.basic` and `.all` are the aggregate shortcuts;
+    /// the category cards pass a resource mode with `all` selecting the
+    /// broader scope. Every scope asks for confirmation before running.
+    func prune(_ mode: DockerPruneMode, all: Bool = false) {
         guard let reader, isActionRunning == false else { return }
-        if settings.confirmDestructiveActions {
-            guard DockerConfirm.ask(title: "\(mode.title)?",
-                                    message: mode.explanation + "\n\nEstimated reclaimable space: \(prunePlan.estimatedSize(for: mode)).",
-                                    confirm: mode.title) else { return }
-            if mode == .all {
-                guard DockerConfirm.ask(title: "Delete unused volumes too?",
-                                        message: "Prune all removes every unused volume, including named volumes. Running containers and the images they use are kept. This cannot be undone.",
-                                        confirm: "Delete volumes") else { return }
-            }
+        let isEverything = mode == .all || all
+        let title: String
+        switch mode {
+        case .basic, .all: title = mode.title
+        default: title = "\(mode.actionTitle(all: all)) \(mode.resourceTitle)"
         }
-        isActionRunning = true
-        actionLabel = mode.title
-        actionMessage = nil
-        actionError = nil
-
-        Task {
-            do {
-                let result = try await reader.cli.run(mode.arguments, timeout: mode.timeout)
-                if result.exitCode != 0 {
-                    throw DockerCLIError.nonZero(result.exitCode, result.stderr)
-                }
-                actionMessage = result.stdout
-                    .split(whereSeparator: { $0.isNewline })
-                    .last(where: { $0.contains("reclaimed") })
-                    .map(String.init)
-                    ?? "\(mode.title) completed"
-            } catch {
-                actionError = error.localizedDescription
-            }
-            isActionRunning = false
-            await refreshAll(queueIfBusy: true)
-        }
-    }
-
-    /// Prunes one resource category from its Cleanup card. Unlike the
-    /// aggregate shortcuts, category actions always show an explanatory
-    /// confirmation, including when destructive confirmations are disabled
-    /// for the rest of the app.
-    func prune(_ mode: DockerPruneMode, all: Bool) {
-        guard let reader, isActionRunning == false,
-              mode != .basic, mode != .all else { return }
-        let title = "\(mode.actionTitle(all: all)) \(mode.resourceTitle)?"
-        let estimate = prunePlan.estimatedSize(for: mode, all: all)
         let message = mode.explanation(all: all)
-            + "\n\nEstimated reclaimable space: \(estimate)."
-        guard DockerConfirm.ask(title: title,
+            + "\n\nWill remove (estimate):\n" + prunePlan.summary(for: mode, all: all)
+            + "\n\nEstimated reclaimable space: \(prunePlan.estimatedSize(for: mode, all: all)). "
+            + "Docker has no dry-run, so the amount actually reclaimed can differ."
+        guard DockerConfirm.ask(title: "\(title)?",
                                 message: message,
-                                confirm: mode.actionTitle(all: all)) else { return }
+                                confirm: isEverything ? "Prune all" : "Prune") else { return }
 
         isActionRunning = true
-        actionLabel = "\(mode.actionTitle(all: all)) \(mode.resourceTitle)"
+        actionLabel = title
         actionMessage = nil
         actionError = nil
         Task {
@@ -772,11 +740,8 @@ final class DockerStore {
                 if result.exitCode != 0 {
                     throw DockerCLIError.nonZero(result.exitCode, result.stderr)
                 }
-                actionMessage = result.stdout
-                    .split(whereSeparator: { $0.isNewline })
-                    .last(where: { $0.contains("reclaimed") })
-                    .map(String.init)
-                    ?? "\(title) completed"
+                let reclaimed = DockerPruneOutput.reclaimedSummary(result.stdout)
+                actionMessage = reclaimed.map { "\(title): \($0)" } ?? "\(title) completed"
             } catch {
                 actionError = error.localizedDescription
             }
@@ -784,6 +749,7 @@ final class DockerStore {
             await refreshAll(queueIfBusy: true)
         }
     }
+
 
     func openTerminal(for container: DockerContainer) {
         guard let server, server.hasClient else {

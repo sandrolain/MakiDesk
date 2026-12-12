@@ -1052,21 +1052,25 @@ sections; **Cleanup** has no search field.
   changed in the Docker window's settings. MakiDesk must be running to relay the
   request; if it is not, the window offers to copy the command instead. The
   terminal workspace is saved like any other terminal session.
-- **Cleanup.** Each resource card offers **Prune** and **Prune all**, with a
-  confirmation describing the affected resources and an estimated reclaimable
-  size. The right-hand detail pane shows separate resource lists for both
-  scopes, grouped by resource type. Standard image prune
+- **Cleanup.** Each resource card offers **Prune** and **Prune all**. Every
+  scope asks for confirmation first; the dialog lists what it removes, with
+  counts and estimated sizes per resource type, and the estimated reclaimable
+  total. While a prune runs the buttons are disabled and the Cleanup header
+  shows a progress indicator with the action name. When it finishes, the
+  header shows Docker's reclaimed-space result. The right-hand detail pane shows
+  the per-scope breakdown and the resource lists for both scopes. Standard image prune
   removes dangling images; **Prune all** also removes other images unused by
   containers. Standard volume prune removes unused anonymous volumes; **Prune
   all** also removes unused named volumes, whose data cannot be recovered.
-  Build cache follows the same dangling versus all unused distinction, though
-  Docker does not expose the exact dangling cache records in its inventory.
+  Standard prune never removes volumes. Build cache follows the same dangling
+  versus all unused distinction, though Docker does not expose the exact
+  dangling cache records in its inventory.
   Docker has no dry-run, so estimates may differ from the actual reclaimed size.
   Container and network prune have the same scope in both buttons because
-  Docker provides no broader per-resource prune option. The resource lists for
-  both scopes appear in the right-hand detail pane. The main Cleanup column
-  keeps the disk summary and aggregate **Prune** / **Prune all** actions below
-  the per-resource cards, which retain their own scoped buttons.
+  Docker provides no broader per-resource prune option. The main Cleanup column
+  keeps the disk summary (with separate reclaimable estimates for **Prune** and
+  **Prune all**) and aggregate actions below the per-resource cards, which retain their own
+  scoped buttons.
 - **Contexts and permissions.** The current Docker context is shown in the
   sidebar and can be changed for this window from the toolbar without running
   `docker context use`. A remote context is marked; every destructive

@@ -49,8 +49,33 @@ final class DockerCoreTests: XCTestCase {
         XCTAssertEqual(plan.unusedImages.map(\.id), ["i2"])
         XCTAssertEqual(plan.unusedVolumes.map(\.name), ["v2"])
         XCTAssertEqual(plan.unusedNetworks.map(\.id), ["n1"])
-        XCTAssertEqual(plan.estimatedBytes(for: .images), 2_000_000)
+        XCTAssertEqual(plan.estimatedBytes(for: .images, all: true), 2_000_000)
+        XCTAssertEqual(plan.estimatedBytes(for: .images), 0)
         XCTAssertEqual(plan.estimatedBytes(for: .containers), 0)
+    }
+
+    func testPruneScopesDifferOnlyInUnusedVolumesAndImages() {
+        let anonymous = DockerVolume(name: String(repeating: "a", count: 64), driver: "local",
+                                     scope: "local", mountpoint: "/a", size: "1MB", links: 0)
+        let named = DockerVolume(name: "data", driver: "local", scope: "local",
+                                 mountpoint: "/d", size: "3MB", links: 0)
+        let taggedImage = DockerImage(id: "i1", repoTags: ["x:1"], size: "2MB", containers: 0)
+        let plan = DockerPrunePlan(containers: [], images: [taggedImage],
+                                   volumes: [anonymous, named], networks: [],
+                                   diskUsage: .empty)
+
+        XCTAssertFalse(plan.lines(for: .basic).contains { $0.title == "Unused volumes" })
+        XCTAssertEqual(plan.estimatedBytes(for: .all), 2_000_000 + 4_000_000)
+        XCTAssertEqual(plan.estimatedBytes(for: .volumes), 1_000_000)
+        XCTAssertEqual(plan.estimatedBytes(for: .volumes, all: true), 4_000_000)
+        XCTAssertEqual(plan.summary(for: .basic), "Nothing to remove.")
+    }
+
+    func testPruneOutputReadsReclaimedSummary() {
+        let system = "Deleted Containers:\nabc\n\nTotal reclaimed space: 1.2GB\n"
+        XCTAssertEqual(DockerPruneOutput.reclaimedSummary(system), "Total reclaimed space: 1.2GB")
+        XCTAssertEqual(DockerPruneOutput.reclaimedSummary("Total:  3.4MB\n"), "Total:  3.4MB")
+        XCTAssertNil(DockerPruneOutput.reclaimedSummary("Deleted Images:\nsha256:abc\n"))
     }
 
     func testLogBufferSplitsPartialLines() {

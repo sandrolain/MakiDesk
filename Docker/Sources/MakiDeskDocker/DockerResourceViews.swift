@@ -446,6 +446,18 @@ struct DockerCleanupView: View {
                     .foregroundStyle(store.theme.subtext)
             }
             Spacer()
+            if store.isActionRunning {
+                ProgressView().controlSize(.small)
+                Text(store.actionLabel)
+                    .font(.callout)
+                    .foregroundStyle(store.theme.subtext)
+                    .lineLimit(1)
+            } else if let message = store.actionMessage {
+                Label(message, systemImage: "checkmark.circle.fill")
+                    .font(.callout)
+                    .foregroundStyle(store.theme.subtext)
+                    .lineLimit(2)
+            }
             if store.isRefreshing { ProgressView().controlSize(.small) }
             Button("Refresh") { store.refreshNow() }
         }
@@ -487,18 +499,59 @@ struct DockerCleanupSummaryActions: View {
                 ("Containers", store.diskUsage.containers.size),
                 ("Volumes", store.diskUsage.volumes.size),
                 ("Build cache", store.diskUsage.buildCache.size),
-                ("Estimated reclaimable", store.prunePlan.estimatedSize),
             ], store: store)
-            HStack {
-                Button("Prune") { store.prune(.basic) }
-                    .buttonStyle(.borderedProminent)
-                Button("Prune all", role: .destructive) { store.prune(.all) }
+            HStack(alignment: .top, spacing: 12) {
+                pruneColumn(title: "Prune",
+                            reclaim: store.prunePlan.estimatedSize(for: .basic),
+                            detail: "Dangling images, unused build cache, stopped containers and unused networks. Volumes are kept.",
+                            isDestructive: false) {
+                    store.prune(.basic)
+                }
+                pruneColumn(title: "Prune all",
+                            reclaim: store.prunePlan.estimatedSize(for: .all),
+                            detail: "Also removes every unused image and unused volumes, including named volumes.",
+                            isDestructive: true) {
+                    store.prune(.all)
+                }
             }
+            .disabled(store.isActionRunning)
         }
         .padding(12)
         .background(store.theme.surface, in: RoundedRectangle(cornerRadius: 10))
         .overlay {
             RoundedRectangle(cornerRadius: 10).stroke(store.theme.border.opacity(0.5))
+        }
+    }
+
+    private func pruneColumn(title: String,
+                             reclaim: String,
+                             detail: String,
+                             isDestructive: Bool,
+                             action: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(store.theme.text)
+            Text("Reclaimable")
+                .font(.caption)
+                .foregroundStyle(store.theme.subtext)
+            Text(reclaim)
+                .font(.title2.monospacedDigit())
+                .foregroundStyle(.orange)
+            Text(detail)
+                .font(.caption)
+                .foregroundStyle(store.theme.subtext)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button(title, role: isDestructive ? .destructive : nil, action: action)
+                .buttonStyle(.borderedProminent)
+                .tint(isDestructive ? .orange : store.theme.accent)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(store.theme.background.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8).stroke(store.theme.border.opacity(0.4))
         }
     }
 }
@@ -518,10 +571,12 @@ struct DockerCleanupPreviewView: View {
                 pruneScope(title: "Prune",
                            estimate: store.prunePlan.estimatedSize(for: .basic),
                            accent: store.theme.accent,
+                           lines: store.prunePlan.lines(for: .basic),
                            resources: standardPruneResources)
                 pruneScope(title: "Prune all",
                            estimate: store.prunePlan.estimatedSize(for: .all),
                            accent: .orange,
+                           lines: store.prunePlan.lines(for: .all),
                            resources: allPruneResources)
             }
             .padding(16)
@@ -571,6 +626,7 @@ struct DockerCleanupPreviewView: View {
     private func pruneScope(title: String,
                             estimate: String,
                             accent: Color,
+                            lines: [DockerPruneLine],
                             resources: [DockerPrunePreviewGroup]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -578,9 +634,22 @@ struct DockerCleanupPreviewView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(accent)
                 Spacer(minLength: 6)
-                Text(estimate)
+                Text("≈ \(estimate)")
                     .font(.callout.monospacedDigit())
                     .foregroundStyle(store.theme.subtext)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(lines, id: \.title) { line in
+                    HStack {
+                        Text(line.title)
+                            .font(.callout)
+                            .foregroundStyle(store.theme.text)
+                        Spacer()
+                        Text("\(line.count) · \(DockerFormatting.size(line.bytes))")
+                            .font(.callout.monospacedDigit())
+                            .foregroundStyle(store.theme.subtext)
+                    }
+                }
             }
             ForEach(resources) { resource in
                 VStack(alignment: .leading, spacing: 6) {
@@ -650,9 +719,17 @@ struct DockerCleanupCard: View {
                 Text(category.size)
                     .font(.title2.monospacedDigit())
                 Spacer()
-                Text("reclaim \(category.reclaimable)")
-                    .font(.callout)
-                    .foregroundStyle(.orange)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("reclaim \(store.prunePlan.estimatedSize(for: mode, all: false))")
+                    if store.prunePlan.estimatedBytes(for: mode, all: false)
+                        != store.prunePlan.estimatedBytes(for: mode, all: true) {
+                        Text("Prune all: \(store.prunePlan.estimatedSize(for: mode, all: true))")
+                            .font(.caption)
+                            .foregroundStyle(store.theme.subtext)
+                    }
+                }
+                .font(.callout)
+                .foregroundStyle(.orange)
             }
             HStack(spacing: 6) {
                 Button("Prune") { store.prune(mode, all: false) }
@@ -663,6 +740,7 @@ struct DockerCleanupCard: View {
                 .buttonStyle(.bordered)
             }
             .controlSize(.small)
+            .disabled(store.isActionRunning)
         }
         .padding(12)
         .background(store.theme.surface, in: RoundedRectangle(cornerRadius: 8))
