@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import MakiDockerCore
+import MakiShared
 
 @MainActor
 final class DockerAppDelegate: NSObject, NSApplicationDelegate {
@@ -125,6 +126,8 @@ final class DockerAppDelegate: NSObject, NSApplicationDelegate {
         fileMenu.addItem(.separator())
         _ = menu(fileMenu, "Close Window", #selector(closeWindow(_:)), "w", [.command])
         fileItem.submenu = fileMenu
+
+        mainMenu.addItem(HelperMainMenu.editItem())
 
         let viewItem = NSMenuItem()
         mainMenu.addItem(viewItem)

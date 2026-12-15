@@ -1,4 +1,5 @@
 import AppKit
+import MakiShared
 import SwiftUI
 
 @MainActor
@@ -19,11 +20,22 @@ final class HomebrewAppDelegate: NSObject, NSApplicationDelegate {
         window.center()
         window.makeKeyAndOrderFront(nil)
         self.window = window
+        installMainMenu()
         store.start()
     }
 
+    /// Homebrew keeps no state in the background, so closing its window quits it.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        false
+        true
+    }
+
+    private func installMainMenu() {
+        let mainMenu = NSMenu()
+        mainMenu.addItem(HelperMainMenu.appItem(appName: "MakiDesk Homebrew"))
+        mainMenu.addItem(HelperMainMenu.fileItem())
+        mainMenu.addItem(HelperMainMenu.editItem())
+        mainMenu.addItem(HelperMainMenu.windowItem())
+        NSApp.mainMenu = mainMenu
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication,
