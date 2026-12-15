@@ -179,6 +179,12 @@ final class TerminalSidebarSplitView: NSView {
     private var sidebarWidth = TerminalSidebarSplitView.defaultSidebar
     var onSidebarWidthChange: (() -> Void)?
 
+    /// The divider line colour, supplied by the window's UI theme.
+    var dividerColor: NSColor {
+        get { divider.color }
+        set { divider.color = newValue }
+    }
+
     var currentSidebarWidth: CGFloat {
         sidebarWidth
     }
@@ -255,8 +261,13 @@ private final class TerminalSidebarDividerView: NSView {
         addCursorRect(bounds, cursor: .resizeLeftRight)
     }
 
+    /// Follows the selected theme's border token, not the system separator.
+    var color: NSColor = TerminalUITheme.fallback.border {
+        didSet { needsDisplay = true }
+    }
+
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.separatorColor.setFill()
+        color.setFill()
         NSBezierPath(rect: NSRect(x: (bounds.width - 1) / 2,
                                   y: 0, width: 1, height: bounds.height)).fill()
     }
@@ -2336,6 +2347,7 @@ final class TerminalWindowController: NSWindowController,
         window?.backgroundColor = uiTheme.background
         window?.titlebarAppearsTransparent = true
         sidebar.layer?.backgroundColor = uiTheme.surface.cgColor
+        splitView.dividerColor = uiTheme.border
         codexUsageStack.layer?.backgroundColor = uiTheme.surfaceSelected.cgColor
         codexUsageStack.layer?.borderColor = uiTheme.border.withAlphaComponent(0.7).cgColor
         codexUsageHeader.textColor = uiTheme.text
