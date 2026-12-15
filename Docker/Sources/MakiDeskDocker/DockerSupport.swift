@@ -23,12 +23,36 @@ struct DockerUITheme: Equatable {
     var nsBackground: NSColor { NSColor(hex: document.background) ?? .windowBackgroundColor }
     var nsSurface: NSColor { NSColor(hex: document.surface ?? document.background) ?? nsBackground }
 
-    var isDark: Bool {
-        guard let colour = NSColor(hex: document.background)?.usingColorSpace(.sRGB) else {
-            return true
+    var isDark: Bool { document.isDark }
+
+    // Status colours live here so a running container, a healthy badge and the
+    // connection dot always agree. System colours adapt to the colour scheme
+    // the window is forced into by the theme.
+    var success: Color { .green }
+    var warning: Color { .orange }
+    var danger: Color { .red }
+    var info: Color { .blue }
+
+    func color(for state: DockerContainerState) -> Color {
+        switch state {
+        case .running: return success
+        case .paused, .removing: return warning
+        case .restarting: return info
+        case .created: return .teal
+        case .exited, .dead, .unknown: return subtext
         }
-        return 0.2126 * colour.redComponent + 0.7152 * colour.greenComponent
-            + 0.0722 * colour.blueComponent < 0.5
+    }
+}
+
+private struct DockerThemeKey: EnvironmentKey {
+    static let defaultValue = DockerUITheme()
+}
+
+extension EnvironmentValues {
+    /// The window's theme, for small views that should not need it passed in.
+    var dockerTheme: DockerUITheme {
+        get { self[DockerThemeKey.self] }
+        set { self[DockerThemeKey.self] = newValue }
     }
 }
 

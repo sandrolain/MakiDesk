@@ -1,3 +1,4 @@
+import MakiShared
 import SwiftUI
 import MakiDockerCore
 
@@ -34,9 +35,9 @@ struct DockerSectionSearch: View {
         .padding(.horizontal, 9)
         .frame(minWidth: 130, maxWidth: 230)
         .frame(height: 26)
-        .background(theme.surface, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .background(theme.surface, in: RoundedRectangle(cornerRadius: MakiDesign.Radius.field, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
+            RoundedRectangle(cornerRadius: MakiDesign.Radius.field, style: .continuous)
                 .stroke(theme.border.opacity(0.7), lineWidth: 1)
         }
     }
@@ -245,7 +246,7 @@ struct DockerVolumesView: View {
                                sortUsing: KeyPathComparator(\DockerVolume.usageSortOrder)) { volume in
                         Text(volume.isUsed ? "yes" : "no")
                             .font(.callout)
-                            .foregroundStyle(volume.isUsed ? store.theme.subtext : .orange)
+                            .foregroundStyle(volume.isUsed ? store.theme.subtext : store.theme.warning)
                     }
                     .width(min: 50, ideal: 60, max: 80)
                 }
@@ -517,9 +518,9 @@ struct DockerCleanupSummaryActions: View {
             .disabled(store.isActionRunning)
         }
         .padding(12)
-        .background(store.theme.surface, in: RoundedRectangle(cornerRadius: 10))
+        .background(store.theme.surface, in: RoundedRectangle(cornerRadius: MakiDesign.Radius.card))
         .overlay {
-            RoundedRectangle(cornerRadius: 10).stroke(store.theme.border.opacity(0.5))
+            RoundedRectangle(cornerRadius: MakiDesign.Radius.card).stroke(store.theme.border.opacity(0.5))
         }
     }
 
@@ -537,7 +538,7 @@ struct DockerCleanupSummaryActions: View {
                 .foregroundStyle(store.theme.subtext)
             Text(reclaim)
                 .font(.title2.monospacedDigit())
-                .foregroundStyle(.orange)
+                .foregroundStyle(store.theme.warning)
             Text(detail)
                 .font(.caption)
                 .foregroundStyle(store.theme.subtext)
@@ -545,13 +546,13 @@ struct DockerCleanupSummaryActions: View {
             Spacer(minLength: 4)
             Button(title, role: isDestructive ? .destructive : nil, action: action)
                 .buttonStyle(.borderedProminent)
-                .tint(isDestructive ? .orange : store.theme.accent)
+                .tint(isDestructive ? store.theme.warning : store.theme.accent)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
-        .background(store.theme.background.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+        .background(store.theme.background.opacity(0.5), in: RoundedRectangle(cornerRadius: MakiDesign.Radius.row))
         .overlay {
-            RoundedRectangle(cornerRadius: 8).stroke(store.theme.border.opacity(0.4))
+            RoundedRectangle(cornerRadius: MakiDesign.Radius.row).stroke(store.theme.border.opacity(0.4))
         }
     }
 }
@@ -684,16 +685,16 @@ struct DockerCleanupPreviewView: View {
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(store.theme.surface, in: RoundedRectangle(cornerRadius: 8))
+                .background(store.theme.surface, in: RoundedRectangle(cornerRadius: MakiDesign.Radius.row))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 8).stroke(accent.opacity(0.3))
+                    RoundedRectangle(cornerRadius: MakiDesign.Radius.row).stroke(accent.opacity(0.3))
                 }
             }
         }
         .padding(12)
-        .background(accent.opacity(0.07), in: RoundedRectangle(cornerRadius: 10))
+        .background(accent.opacity(0.07), in: RoundedRectangle(cornerRadius: MakiDesign.Radius.card))
         .overlay {
-            RoundedRectangle(cornerRadius: 10).stroke(accent.opacity(0.22))
+            RoundedRectangle(cornerRadius: MakiDesign.Radius.card).stroke(accent.opacity(0.22))
         }
     }
 }
@@ -729,7 +730,7 @@ struct DockerCleanupCard: View {
                     }
                 }
                 .font(.callout)
-                .foregroundStyle(.orange)
+                .foregroundStyle(store.theme.warning)
             }
             HStack(spacing: 6) {
                 Button("Prune") { store.prune(mode, all: false) }
@@ -743,9 +744,9 @@ struct DockerCleanupCard: View {
             .disabled(store.isActionRunning)
         }
         .padding(12)
-        .background(store.theme.surface, in: RoundedRectangle(cornerRadius: 8))
+        .background(store.theme.surface, in: RoundedRectangle(cornerRadius: MakiDesign.Radius.row))
         .overlay {
-            RoundedRectangle(cornerRadius: 8).stroke(store.theme.border.opacity(0.5))
+            RoundedRectangle(cornerRadius: MakiDesign.Radius.row).stroke(store.theme.border.opacity(0.5))
         }
     }
 }

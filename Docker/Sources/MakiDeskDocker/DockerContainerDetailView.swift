@@ -1,3 +1,4 @@
+import MakiShared
 import SwiftUI
 import Charts
 import MakiDockerCore
@@ -171,17 +172,7 @@ struct DockerContainerDetailView: View {
         .background(store.theme.surface.opacity(0.45))
     }
 
-    private var stateColor: Color {
-        switch container.state {
-        case .running: return .green
-        case .paused: return .orange
-        case .restarting: return .blue
-        case .exited, .dead: return .secondary
-        case .created: return .teal
-        case .removing: return .orange
-        case .unknown: return .secondary
-        }
-    }
+    private var stateColor: Color { store.theme.color(for: container.state) }
 
     private var overview: some View {
         ScrollView {
@@ -215,7 +206,7 @@ struct DockerContainerDetailView: View {
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(store.theme.surface,
-                                in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                in: RoundedRectangle(cornerRadius: MakiDesign.Radius.row, style: .continuous))
                 }
 
                 DockerKeyValue(items: [
@@ -252,7 +243,7 @@ struct DockerContainerDetailView: View {
                     }
                 }
                 if let error = inspect.error {
-                    Text(error).font(.callout).foregroundStyle(.orange)
+                    Text(error).font(.callout).foregroundStyle(store.theme.warning)
                 }
                 if let summary = inspect.summary {
                     if summary.environment.isEmpty {
@@ -468,7 +459,7 @@ struct DockerStatsTabView: View {
                         systemImage: stats.isStale ? "clock.arrow.circlepath" : "exclamationmark.triangle.fill"
                     )
                     .font(.callout)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(store.theme.warning)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)],
                           spacing: 12) {
@@ -494,7 +485,7 @@ struct DockerStatsTabView: View {
                     .chartYAxisLabel("Percent")
                     .frame(height: 190)
                     .padding(10)
-                    .background(store.theme.surface, in: RoundedRectangle(cornerRadius: 8))
+                    .background(store.theme.surface, in: RoundedRectangle(cornerRadius: MakiDesign.Radius.row))
                 }
                 if stats.isRunning {
                     Text("Updates every \(Int(store.settings.statsInterval)) seconds while this tab is visible.")
@@ -537,7 +528,7 @@ struct DockerProcessesTabView: View {
                         systemImage: processes.lastUpdated == nil
                             ? "exclamationmark.triangle.fill" : "clock.arrow.circlepath"
                     )
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(store.theme.warning)
                     .lineLimit(1)
                 } else if let lastUpdated = processes.lastUpdated {
                     Text("Updated \(lastUpdated.formatted(date: .omitted, time: .shortened))")
@@ -616,7 +607,7 @@ struct DockerStatCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: MakiDesign.Radius.row))
     }
 }
 
@@ -634,7 +625,7 @@ struct DockerInspectTabView: View {
             } else if let summary = model.summary {
                 VStack(alignment: .leading, spacing: 8) {
                     if let error = model.error {
-                        Text(error).font(.callout).foregroundStyle(.orange)
+                        Text(error).font(.callout).foregroundStyle(store.theme.warning)
                     }
                     if summary.environment.isEmpty == false {
                         DisclosureGroup(isExpanded: $revealEnvironment) {

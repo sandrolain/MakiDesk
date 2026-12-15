@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import MakiDockerCore
+import MakiShared
 
 struct DockerRootView: View {
     @Bindable var store: DockerStore
@@ -33,7 +34,8 @@ struct DockerRootView: View {
         .background(store.theme.background)
         .tint(store.theme.accent)
         .preferredColorScheme(store.theme.isDark ? .dark : .light)
-        .font(.system(size: 13.5))
+        .font(.system(size: MakiDesign.contentFontSize))
+        .environment(\.dockerTheme, store.theme)
         .toolbar { toolbar }
         .modifier(DockerToolbarTheme(theme: store.theme))
         .sheet(isPresented: $store.isSettingsPresented) {
@@ -205,7 +207,7 @@ struct DockerSidebarView: View {
             .contentShape(Rectangle())
             .background(
                 selected ? store.theme.surfaceSelected.opacity(0.4) : Color.clear,
-                in: RoundedRectangle(cornerRadius: 6)
+                in: RoundedRectangle(cornerRadius: MakiDesign.Radius.control)
             )
         }
         .buttonStyle(.plain)
@@ -254,7 +256,7 @@ private struct DockerSidebarSectionRow: View {
                 selected ? store.theme.accent.opacity(0.16)
                     : hovering ? store.theme.surfaceSelected.opacity(0.45)
                     : Color.clear,
-                in: RoundedRectangle(cornerRadius: 7)
+                in: RoundedRectangle(cornerRadius: MakiDesign.Radius.field)
             )
         }
         .buttonStyle(.plain)
@@ -302,9 +304,9 @@ struct DockerConnectionFooter: View {
 
     private var statusColor: Color {
         switch store.connection {
-        case .locating: return .orange
-        case .ready: return .green
-        case .failed: return .red
+        case .locating: return store.theme.warning
+        case .ready: return store.theme.success
+        case .failed: return store.theme.danger
         }
     }
 }
@@ -325,7 +327,7 @@ struct DockerContainersView: View {
                     Label("Needs attention · \(store.attentionItems.count)",
                           systemImage: "exclamationmark.triangle.fill")
                         .font(.callout.weight(.semibold))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(store.theme.warning)
                     ForEach(store.attentionItems.prefix(4)) { item in
                         Button {
                             reveal(item.container)
@@ -335,7 +337,7 @@ struct DockerContainersView: View {
                                     .foregroundStyle(store.theme.text)
                                 Spacer(minLength: 8)
                                 Text(item.reason.title)
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(store.theme.warning)
                             }
                             .contentShape(Rectangle())
                         }
@@ -596,10 +598,10 @@ struct DockerSectionHeader: View {
             if let message = store.lastError {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(store.theme.warning)
                     Text(errorSummary(message))
                         .font(.callout)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(store.theme.warning)
                         .lineLimit(2)
                         .truncationMode(.tail)
                     Button("Retry") { store.refreshNow() }
@@ -654,7 +656,7 @@ struct DockerContainerRow: View {
                 let stats = store.stats(for: container)
                 HStack(spacing: 10) {
                     metric("CPU", value: stats?.cpuPercent ?? "—",
-                           icon: "cpu", color: .orange)
+                           icon: "cpu", color: store.theme.warning)
                     metric("MEM", value: stats?.memoryUsage ?? "—",
                            icon: "memorychip", color: .purple)
                 }
@@ -697,17 +699,7 @@ struct DockerContainerRow: View {
         .contentShape(Rectangle())
     }
 
-    private var statusColor: Color {
-        switch container.state {
-        case .running: return .green
-        case .paused: return .orange
-        case .restarting: return .blue
-        case .exited, .dead: return .secondary
-        case .created: return .teal
-        case .removing: return .orange
-        case .unknown: return .secondary
-        }
-    }
+    private var statusColor: Color { store.theme.color(for: container.state) }
 
     private func metric(_ title: String, value: String,
                         icon: String, color: Color) -> some View {
@@ -804,7 +796,7 @@ struct DockerConnectionProblem: View {
         VStack(spacing: 12) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 30, weight: .light))
-                .foregroundStyle(.orange)
+                .foregroundStyle(store.theme.warning)
             Text("Docker is not available")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(store.theme.text)
@@ -844,6 +836,7 @@ struct DockerConnectionProblem: View {
 }
 
 struct DockerEmptyView: View {
+    @Environment(\.dockerTheme) private var theme
     let icon: String
     let title: String
     let detail: String
@@ -852,12 +845,13 @@ struct DockerEmptyView: View {
         VStack(spacing: 10) {
             Image(systemName: icon)
                 .font(.system(size: 30, weight: .light))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.subtext)
             Text(title)
                 .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(theme.text)
             Text(detail)
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.subtext)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 360)
         }
@@ -887,9 +881,9 @@ struct DockerBadge: View {
     private var foreground: Color {
         switch tone {
         case .neutral: return theme.subtext
-        case .success: return .green
-        case .warning: return .orange
-        case .danger: return .red
+        case .success: return theme.success
+        case .warning: return theme.warning
+        case .danger: return theme.danger
         }
     }
 
