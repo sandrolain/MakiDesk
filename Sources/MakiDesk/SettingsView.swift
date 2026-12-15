@@ -54,7 +54,7 @@ struct SettingsView: View {
         var title: String {
             switch self {
             case .permissions: return "Permissions"
-            case .behaviour: return "Behaviour"
+            case .behaviour: return "Behavior"
             case .about: return "About"
             }
         }
@@ -95,7 +95,7 @@ struct SettingsView: View {
         var title: String {
             switch self {
             case .placement: return "Placement"
-            case .behaviour: return "Behaviour"
+            case .behaviour: return "Behavior"
             case .appearance: return "Appearance"
             case .history: return "History"
             }
@@ -112,6 +112,11 @@ struct SettingsView: View {
         let title: String
         let keywords: String
         let tab: SettingsTab
+        // The inner page to open with the tab. Nil keeps the page the tab already shows.
+        var general: GeneralPage?
+        var windows: WindowsPage?
+        var panels: PanelsPage?
+        var notifications: NotificationsPage?
         var id: String { title }
     }
 
@@ -119,15 +124,29 @@ struct SettingsView: View {
         .init(title: "Terminal appearance", keywords: "terminal font cursor theme", tab: .terminal),
         .init(title: "Terminal shell", keywords: "terminal shell command", tab: .terminal),
         .init(title: "SSH profiles", keywords: "terminal ssh host port identity remote", tab: .terminal),
-        .init(title: "Window placement", keywords: "window position display screen move", tab: .windows),
-        .init(title: "Window focus", keywords: "focus border dim active", tab: .windows),
+        .init(title: "Window placement", keywords: "window position display screen move", tab: .windows, windows: .placement),
+        .init(title: "Window focus", keywords: "focus border dim active", tab: .windows, windows: .focus),
+        .init(title: "Focus dim colour", keywords: "focus dim colour color background", tab: .windows, windows: .focus),
+        .init(title: "Overlay", keywords: "overlay outline minimap peek", tab: .windows, windows: .overlay),
+        .init(title: "macOS integration", keywords: "macos spaces stage manager tiling", tab: .windows, windows: .macOS),
         .init(title: "Layouts and groups", keywords: "layout tiling group preset", tab: .layouts),
-        .init(title: "Notes and clipboard", keywords: "notes clipboard history privacy", tab: .panels),
-        .init(title: "Shelf", keywords: "shelf drag drop files", tab: .panels),
-        .init(title: "Timers and checklist", keywords: "timer countdown checklist reminders", tab: .panels),
+        .init(title: "Permissions", keywords: "accessibility screen recording permission", tab: .general, general: .permissions),
+        .init(title: "Behaviour", keywords: "animation behaviour behavior reduce motion", tab: .general, general: .behaviour),
+        .init(title: "About and licensing", keywords: "about build version licence license", tab: .general, general: .about),
+        .init(title: "Shelf", keywords: "shelf drag drop files", tab: .panels, panels: .shelf),
+        .init(title: "Timers and checklist", keywords: "timer countdown checklist reminders", tab: .panels, panels: .cards),
+        .init(title: "Window switcher", keywords: "switcher palette search order mru", tab: .panels, panels: .switcher),
+        .init(title: "Cards and grid", keywords: "cards grid size columns preview", tab: .panels, panels: .switcher),
+        .init(title: "Previews and colours", keywords: "previews colours colors look tint", tab: .panels, panels: .look),
+        .init(title: "Notes and clipboard", keywords: "notes clipboard history privacy", tab: .panels, panels: .tools),
+        .init(title: "Screenshots", keywords: "screenshot capture copy clipboard", tab: .panels, panels: .tools),
+        .init(title: "Color picker", keywords: "colour color picker sampler hex", tab: .panels, panels: .tools),
+        .init(title: "Pointer effects", keywords: "pointer effects cursor particles", tab: .panels, panels: .pointer),
+        .init(title: "Utility bar", keywords: "utility bar buttons toolbar", tab: .panels, panels: .bar),
         .init(title: "Keyboard sounds", keywords: "keyboard typing sound input monitoring quack", tab: .keyboardSounds),
-        .init(title: "Notifications", keywords: "notification hud banner sound", tab: .notifications),
-        .init(title: "Permissions", keywords: "accessibility screen recording permission", tab: .general),
+        .init(title: "Notifications", keywords: "notification hud banner sound", tab: .notifications, notifications: .placement),
+        .init(title: "Notification appearance", keywords: "notification appearance look", tab: .notifications, notifications: .appearance),
+        .init(title: "Notification history", keywords: "notification history log", tab: .notifications, notifications: .history),
         .init(title: "Dropzones", keywords: "dropzone automation action", tab: .dropzones),
         .init(title: "System monitoring", keywords: "system cpu memory disk network", tab: .system),
     ]
@@ -320,8 +339,7 @@ struct SettingsView: View {
                     } else {
                         ForEach(matchingDestinations) { destination in
                             Button {
-                                settingsTab = destination.tab
-                                settingsSearch = ""
+                                openSearchDestination(destination)
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(destination.title)
@@ -349,6 +367,16 @@ struct SettingsView: View {
         // A slightly lifted column, like the native sidebars: the content
         // area keeps the window background, the navigation does not.
         .background(theme.raisedSurface.opacity(0.55))
+    }
+
+    /// Opens the tab and, when the match names one, its inner page.
+    private func openSearchDestination(_ destination: SearchDestination) {
+        settingsTab = destination.tab
+        if let page = destination.general { generalPage = page }
+        if let page = destination.windows { windowsPage = page }
+        if let page = destination.panels { panelsPage = page }
+        if let page = destination.notifications { notificationsPage = page }
+        settingsSearch = ""
     }
 
     private var matchingDestinations: [SearchDestination] {
@@ -854,7 +882,7 @@ struct SettingsView: View {
                     }
                     .disabled(!store.focusDimEnabled)
 
-                    Picker("Colour", selection: Binding(
+                    Picker("Color", selection: Binding(
                         get: { store.focusDimColour },
                         set: { store.updateFocusDimColour($0) }
                     )) {
@@ -1116,7 +1144,7 @@ struct SettingsView: View {
                         get: { store.showPreview },
                         set: { store.updateShowPreview($0) }
                     ))
-                    Toggle("Colour windows in list and canvas", isOn: Binding(
+                    Toggle("Color windows in list and canvas", isOn: Binding(
                         get: { store.paletteTintedCards },
                         set: { store.updatePaletteTintedCards($0) }
                     ))
@@ -1216,7 +1244,7 @@ struct SettingsView: View {
                     }
                     caption("⌃⌥⇧O selects an area of the screen and sends the text to the clipboard, to the in-memory clipboard history, or both; Esc cancels. The history disappears when MakiDesk quits, so “History only” keeps no copy after the app closes. Vision runs on this Mac and detects the language automatically; the models (about 100 MB) stay in memory after the first use. Nothing is uploaded or written to disk.")
                 }
-                SettingsSection("Colour picker") {
+                SettingsSection("Color picker") {
                     Picker("Copy as", selection: $colorFormat) {
                         ForEach(ColorClipboardFormat.allCases) { Text($0.title).tag($0) }
                     }
