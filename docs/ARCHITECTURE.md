@@ -713,6 +713,11 @@ draws their column labels and sort indicator using the current theme and is
 restored when its SwiftUI owner is dismantled. Container group headers retain
 native sections and use a non-interactive AppKit background to cover the full
 native group row, including its margins.
+Layout tokens (radii matching `MakiRadius`, a spacing scale, the 13 pt content
+size) and the dark/light test of a theme document come from `MakiShared`
+(`MakiDesign`); status colours (running, paused, healthy, connection) come from
+`DockerUITheme`, and small views read the theme through the `dockerTheme`
+environment value.
 
 The data path is deliberately CLI-first. `DockerCLI` runs `docker` with
 `Process`, passing arguments as an array (never a shell string), forwarding

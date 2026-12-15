@@ -683,7 +683,7 @@ struct DockerContainerRow: View {
             } label: {
                 Image(systemName: container.isRunning ? "stop.fill" : "play.fill")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(container.isRunning ? Color.orange : Color.green)
+                    .foregroundStyle(container.isRunning ? store.theme.warning : store.theme.success)
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }

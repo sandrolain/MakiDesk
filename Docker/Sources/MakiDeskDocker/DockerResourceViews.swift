@@ -576,7 +576,7 @@ struct DockerCleanupPreviewView: View {
                            resources: standardPruneResources)
                 pruneScope(title: "Prune all",
                            estimate: store.prunePlan.estimatedSize(for: .all),
-                           accent: .orange,
+                           accent: store.theme.warning,
                            lines: store.prunePlan.lines(for: .all),
                            resources: allPruneResources)
             }
