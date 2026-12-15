@@ -387,11 +387,21 @@ final class BLEScannerStore: NSObject, @preconcurrency CBCentralManagerDelegate,
         pendingReadRequested = false
         pendingReadCharacteristic = nil
         peripheral.delegate = self
-        if phase == .connected {
+        // The CoreBluetooth object comes from the peripheral: the store keeps only
+        // its own model of each characteristic.
+        let cbCharacteristic = peripheral.services?
+            .first(where: { $0.uuid == serviceUUID })?
+            .characteristics?
+            .first(where: { $0.uuid == characteristicUUID })
+        if phase == .connected, let cbCharacteristic {
             // Services were discovered on this connection already, so the
             // characteristic can be read directly instead of rediscovering all of them.
             detailMessage = "Reading the selected characteristic…"
-            peripheral.readValue(for: characteristic)
+            peripheral.readValue(for: cbCharacteristic)
+        } else if phase == .connected {
+            detailMessage = "Discovering services to read the selected characteristic…"
+            phase = .discovering
+            peripheral.discoverServices(nil)
         } else {
             detailMessage = "Connecting to \(deviceName(id)) to read the selected characteristic…"
             phase = .connecting
