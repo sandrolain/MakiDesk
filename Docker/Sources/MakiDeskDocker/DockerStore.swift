@@ -65,12 +65,19 @@ enum DockerConfirm {
         alert.alertStyle = destructive ? .warning : .informational
         alert.messageText = title
         alert.informativeText = message
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: confirm)
-        if #available(macOS 11.0, *) {
-            alert.buttons.last?.hasDestructiveAction = destructive
+        // Same rule as the app's own dialogs: the confirm button is the default,
+        // except for destructive actions, where Cancel is the default.
+        if destructive {
+            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: confirm)
+            if #available(macOS 11.0, *) {
+                alert.buttons.last?.hasDestructiveAction = true
+            }
+            return alert.runModal() == .alertSecondButtonReturn
         }
-        return alert.runModal() == .alertSecondButtonReturn
+        alert.addButton(withTitle: confirm)
+        alert.addButton(withTitle: "Cancel")
+        return alert.runModal() == .alertFirstButtonReturn
     }
 }
 
