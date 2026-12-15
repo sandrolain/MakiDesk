@@ -141,4 +141,13 @@ final class DockerCLITests: XCTestCase {
         XCTAssertFalse(summary.contains("line 10"))
         XCTAssertEqual(DockerErrorText.summarize("  \n"), "")
     }
+
+    func testUTF8DecoderJoinsCharactersSplitAcrossChunks() {
+        let bytes = Array("a€😀z".utf8)
+        for cut in 1..<bytes.count {
+            var decoder = DockerUTF8Decoder()
+            let text = decoder.decode(Data(bytes[..<cut])) + decoder.decode(Data(bytes[cut...])) + decoder.finish()
+            XCTAssertEqual(text, "a€😀z", "cut at \(cut)")
+        }
+    }
 }

@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import MakiDockerCore
 
 /// A long-lived `docker logs` process. It reads both pipes, forwards decoded
 /// chunks on the main queue and never touches AppKit from a pipe callback.
@@ -31,6 +32,9 @@ final class DockerLogStream: @unchecked Sendable {
             process.arguments = args
             var environment = ProcessInfo.processInfo.environment
             environment["DOCKER_CLI_HINTS"] = "false"
+            environment["PATH"] = DockerCLI.augmentedPath(
+                existing: environment["PATH"],
+                executableDirectory: executable.deletingLastPathComponent().path)
             process.environment = environment
             process.standardInput = FileHandle.nullDevice
 
@@ -43,19 +47,28 @@ final class DockerLogStream: @unchecked Sendable {
             self.stderrHandle = errPipe.fileHandleForReading
             self.process = process
 
-            let forward: @Sendable (FileHandle) -> Void = { handle in
-                let data = handle.availableData
-                guard data.isEmpty == false else {
-                    handle.readabilityHandler = nil
-                    return
-                }
-                let text = String(decoding: data, as: UTF8.self)
-                DispatchQueue.main.async {
-                    onText(text)
+            // One decoder per pipe: a chunk can end inside a character.
+            let forward: @Sendable () -> @Sendable (FileHandle) -> Void = {
+                let decoder = LockedDecoder()
+                return { handle in
+                    let data = handle.availableData
+                    guard data.isEmpty == false else {
+                        handle.readabilityHandler = nil
+                        let rest = decoder.finish()
+                        if rest.isEmpty == false {
+                            DispatchQueue.main.async { onText(rest) }
+                        }
+                        return
+                    }
+                    let text = decoder.decode(data)
+                    guard text.isEmpty == false else { return }
+                    DispatchQueue.main.async {
+                        onText(text)
+                    }
                 }
             }
-            outPipe.fileHandleForReading.readabilityHandler = forward
-            errPipe.fileHandleForReading.readabilityHandler = forward
+            outPipe.fileHandleForReading.readabilityHandler = forward()
+            errPipe.fileHandleForReading.readabilityHandler = forward()
 
             process.terminationHandler = { finished in
                 let code = finished.terminationStatus
@@ -94,5 +107,20 @@ final class DockerLogStream: @unchecked Sendable {
             }
             self.process = nil
         }
+    }
+}
+
+private final class LockedDecoder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var decoder = DockerUTF8Decoder()
+
+    func decode(_ data: Data) -> String {
+        lock.lock(); defer { lock.unlock() }
+        return decoder.decode(data)
+    }
+
+    func finish() -> String {
+        lock.lock(); defer { lock.unlock() }
+        return decoder.finish()
     }
 }
