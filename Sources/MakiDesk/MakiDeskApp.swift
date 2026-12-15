@@ -42,6 +42,7 @@ struct MakiDeskApp: App {
         BrowserActivationObserver.shared.start()
         NotesHelperLauncher.shared.themeDidChange()
         NotesActivationObserver.shared.start()
+        SystemAppearanceObserver.shared.start()
     }
 
     /// A menu item whose shortcut text sits after the title. The menu has no
