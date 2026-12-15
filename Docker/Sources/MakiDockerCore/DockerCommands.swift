@@ -297,32 +297,34 @@ public enum DockerCommands {
         return arguments
     }
 
+    // Operands typed by the user come after `--`, so a value that starts with
+    // "-" is never read as an option.
     public static func imagePull(_ reference: String) -> [String] {
-        ["image", "pull", reference]
+        ["image", "pull", "--", reference]
     }
 
     public static func imageTag(_ source: String, as destination: String) -> [String] {
-        ["image", "tag", source, destination]
+        ["image", "tag", "--", source, destination]
     }
 
     public static func imagePush(_ reference: String) -> [String] {
-        ["image", "push", reference]
+        ["image", "push", "--", reference]
     }
 
     public static func imageBuild(tag: String, context: String) -> [String] {
-        ["build", "--tag", tag, context]
+        ["build", "--tag", tag, "--", context]
     }
 
     public static func imageSave(id: String, to path: String) -> [String] {
-        ["image", "save", "--output", path, id]
+        ["image", "save", "--output", path, "--", id]
     }
 
     public static func volumeCreate(_ name: String) -> [String] {
-        ["volume", "create", name]
+        ["volume", "create", "--", name]
     }
 
     public static func networkCreate(_ name: String) -> [String] {
-        ["network", "create", name]
+        ["network", "create", "--", name]
     }
 
     public static func networkConnect(_ network: String, container: String) -> [String] {
@@ -334,7 +336,7 @@ public enum DockerCommands {
     }
 
     public static func copyFile(from source: String, to destination: String) -> [String] {
-        ["cp", source, destination]
+        ["cp", "--", source, destination]
     }
 }
 

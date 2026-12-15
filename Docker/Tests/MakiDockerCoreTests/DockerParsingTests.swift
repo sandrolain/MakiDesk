@@ -278,23 +278,23 @@ final class DockerParsingTests: XCTestCase {
 
     func testImageAndResourceCommandsKeepArgumentsSeparated() {
         XCTAssertEqual(DockerCommands.imagePull("registry.example/app:1"),
-                       ["image", "pull", "registry.example/app:1"])
+                       ["image", "pull", "--", "registry.example/app:1"])
         XCTAssertEqual(DockerCommands.imageTag("app:old", as: "app:new"),
-                       ["image", "tag", "app:old", "app:new"])
+                       ["image", "tag", "--", "app:old", "app:new"])
         XCTAssertEqual(DockerCommands.imagePush("registry.example/app:1"),
-                       ["image", "push", "registry.example/app:1"])
+                       ["image", "push", "--", "registry.example/app:1"])
         XCTAssertEqual(DockerCommands.imageBuild(tag: "local/app:dev", context: "/tmp/a b"),
-                       ["build", "--tag", "local/app:dev", "/tmp/a b"])
+                       ["build", "--tag", "local/app:dev", "--", "/tmp/a b"])
         XCTAssertEqual(DockerCommands.imageSave(id: "sha256:abc", to: "/tmp/app.tar"),
-                       ["image", "save", "--output", "/tmp/app.tar", "sha256:abc"])
-        XCTAssertEqual(DockerCommands.volumeCreate("data"), ["volume", "create", "data"])
-        XCTAssertEqual(DockerCommands.networkCreate("app-net"), ["network", "create", "app-net"])
+                       ["image", "save", "--output", "/tmp/app.tar", "--", "sha256:abc"])
+        XCTAssertEqual(DockerCommands.volumeCreate("data"), ["volume", "create", "--", "data"])
+        XCTAssertEqual(DockerCommands.networkCreate("app-net"), ["network", "create", "--", "app-net"])
         XCTAssertEqual(DockerCommands.networkConnect("app-net", container: "web"),
                        ["network", "connect", "app-net", "web"])
         XCTAssertEqual(DockerCommands.networkDisconnect("app-net", container: "web"),
                        ["network", "disconnect", "app-net", "web"])
         XCTAssertEqual(DockerCommands.copyFile(from: "web:/tmp/a", to: "/tmp/a b"),
-                       ["cp", "web:/tmp/a", "/tmp/a b"])
+                       ["cp", "--", "web:/tmp/a", "/tmp/a b"])
     }
 
     func testRunCommandCopiesInspectableConfigurationAndQuotesSecrets() {

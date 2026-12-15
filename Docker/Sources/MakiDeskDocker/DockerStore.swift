@@ -147,6 +147,9 @@ final class DockerStore {
     @ObservationIgnored private var containerStatsTask: Task<Void, Never>?
     @ObservationIgnored private var containerStatsGeneration = 0
     @ObservationIgnored private var generation = 0
+    /// Bumped by every `connect()`. A slower, older connection must not
+    /// overwrite the CLI, contexts or state of a newer one.
+    @ObservationIgnored private var connectGeneration = 0
     @ObservationIgnored private var refreshRequests = DockerRefreshCoalescer()
     private(set) var windowVisible = false
     @ObservationIgnored private var appActive = true
@@ -189,6 +192,8 @@ final class DockerStore {
     // MARK: - Connection
 
     private func connect() async {
+        connectGeneration += 1
+        let token = connectGeneration
         connection = .locating
         updateContainerStatsLoop()
         lastError = nil
@@ -200,6 +205,7 @@ final class DockerStore {
         } else {
             executable = await DockerExecutableLocator.locate()
         }
+        guard token == connectGeneration else { return }
 
         guard let executable else {
             dockerPath = nil
@@ -216,21 +222,21 @@ final class DockerStore {
         let reader = DockerReader(cli: cli)
         self.reader = reader
 
-        do {
-            contexts = try await reader.contexts()
-        } catch {
-            contexts = []
-        }
+        let loadedContexts = (try? await reader.contexts()) ?? []
+        guard token == connectGeneration else { return }
+        contexts = loadedContexts
         currentContext = settings.contextName
             ?? contexts.first(where: \.isCurrent)?.name
 
         do {
             let version = try await reader.daemonVersion()
+            guard token == connectGeneration else { return }
             connection = .ready(version: version)
             updateRefreshLoop()
             updateContainerStatsLoop()
             await refreshAll()
         } catch {
+            guard token == connectGeneration else { return }
             connection = .failed(error.localizedDescription)
             updateRefreshLoop()
         }
