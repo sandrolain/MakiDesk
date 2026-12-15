@@ -20,8 +20,9 @@ struct DockerCleanupView: View {
                             .foregroundStyle(store.theme.success)
                             .lineLimit(2)
                     }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 200),
-                                                 spacing: MakiDesign.Spacing.comfortable)],
+                    // One card per row: the five cards are an odd number, and a full-width
+                    // row keeps them the same height with or without the prune-all line.
+                    LazyVGrid(columns: [GridItem(.flexible())],
                               spacing: MakiDesign.Spacing.comfortable) {
                         DockerCleanupCard(store: store, mode: .containers,
                                           category: store.diskUsage.containers)
@@ -303,12 +304,14 @@ struct DockerCleanupCard: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("reclaim \(store.prunePlan.estimatedSize(for: mode, all: false))")
-                    if store.prunePlan.estimatedBytes(for: mode, all: false)
-                        != store.prunePlan.estimatedBytes(for: mode, all: true) {
-                        Text("Prune all: \(store.prunePlan.estimatedSize(for: mode, all: true))")
-                            .font(.caption)
-                            .foregroundStyle(store.theme.subtext)
-                    }
+                    // Always laid out, hidden when equal, so every card keeps the same height.
+                    let differs = store.prunePlan.estimatedBytes(for: mode, all: false)
+                        != store.prunePlan.estimatedBytes(for: mode, all: true)
+                    Text("Prune all: \(store.prunePlan.estimatedSize(for: mode, all: true))")
+                        .font(.caption)
+                        .foregroundStyle(store.theme.subtext)
+                        .opacity(differs ? 1 : 0)
+                        .accessibilityHidden(differs == false)
                 }
                 .font(.callout)
                 .foregroundStyle(store.theme.warning)
