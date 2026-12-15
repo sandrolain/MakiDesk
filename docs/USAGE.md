@@ -1622,7 +1622,7 @@ that colour in the chosen format and the notice shows hex, RGB and alpha.
 Point mode is a click, not a selection: dragging only moves the loupe, and a
 rectangle is never drawn.
 
-- **Settings ▸ Panels ▸ Tools ▸ Colour picker** chooses the format copied: `#RRGGBB`,
+- **Settings ▸ Panels ▸ Tools ▸ Color picker** chooses the format copied: `#RRGGBB`,
   `#RRGGBBAA`, `rgb(r, g, b)`, `rgba(r, g, b, a)`, `hsl(h, s%, l%)`,
   `hsla(h, s%, l%, a)`, or an `NSColor` snippet for Swift.
 - The same settings section shows the last 12 recent colours for this session.

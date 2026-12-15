@@ -56,7 +56,7 @@ enum HUDPosition: String, CaseIterable, Identifiable, Sendable {
     var label: String {
         switch self {
         case .bottomLeft: return "Bottom left"
-        case .bottomCenter: return "Bottom centre"
+        case .bottomCenter: return "Bottom center"
         case .bottomRight: return "Bottom right"
         case .topLeft: return "Top left"
         case .topCenter: return "Top centre"

@@ -143,7 +143,7 @@ enum BarItemCatalog {
                 zone: .utility, kind: .shortcut(.captureScreenshot), priority: 2),
         BarItem(id: "text", title: "Text from screen", symbol: "text.viewfinder",
                 zone: .utility, kind: .shortcut(.recognizeText), priority: 2),
-        BarItem(id: "colour", title: "Colour", symbol: "eyedropper",
+        BarItem(id: "colour", title: "Color", symbol: "eyedropper",
                 zone: .utility, kind: .shortcut(.sampleColor), priority: 3),
         BarItem(id: "measure", title: "Measure", symbol: "ruler",
                 zone: .utility, kind: .shortcut(.measureArea), priority: 3),

@@ -124,7 +124,7 @@ struct MakiDeskApp: App {
                 TerminalController.shared.open()
             }
             menuButton("Terminal Quake", keys: shortcutKeys(.toggleTerminalQuake),
-                       icon: "rectangle.topthird.inset.filled") {
+                       icon: "rectangle.inset.topthird.filled") {
                 TerminalController.shared.toggleQuake()
             }
             menuButton("Docker", keys: shortcutKeys(.openDocker), icon: "shippingbox") {
@@ -232,9 +232,9 @@ struct MakiDeskApp: App {
             Divider()
 
             Menu {
-                menuAction("Left column", .leftHalf, icon: "rectangle.lefthalf.inset.filled")
+                menuAction("Left Column", .leftHalf, icon: "rectangle.lefthalf.inset.filled")
                 menuAction("Right column", .rightHalf, icon: "rectangle.righthalf.inset.filled")
-                menuAction("Top row", .topHalf, icon: "rectangle.tophalf.inset.filled")
+                menuAction("Top Row", .topHalf, icon: "rectangle.tophalf.inset.filled")
                 menuAction("Bottom row", .bottomHalf, icon: "rectangle.bottomhalf.inset.filled")
                 Divider()
                 menuAction("Top Left", .topLeft)

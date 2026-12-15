@@ -62,7 +62,7 @@ enum CommandCatalog {
         entry("tile top right", "Front window in the top-right quarter", .shortcut(.topRight)),
         entry("tile bottom left", "Front window in the bottom-left quarter", .shortcut(.bottomLeft)),
         entry("tile bottom right", "Front window in the bottom-right quarter", .shortcut(.bottomRight)),
-        entry("center", "Centre the front window", .shortcut(.center)),
+        entry("center", "Center the front window", .shortcut(.center)),
         entry("golden", "Golden-ratio position", .shortcut(.phi)),
         entry("full screen", "Toggle full screen", .shortcut(.toggleFullScreen)),
         entry("minimize", "Minimise the front window", .shortcut(.minimize)),
