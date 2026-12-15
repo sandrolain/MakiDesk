@@ -147,7 +147,9 @@ private final class BLEWindowController: NSWindowController {
         window.minSize = NSSize(width: 760, height: 500)
         window.isReleasedWhenClosed = false
         super.init(window: window)
+        // Center first; a saved frame from an earlier run then replaces it.
         window.center()
+        window.setFrameAutosaveName("MakiDeskBLE")
         window.contentView = NSHostingView(rootView: BLERootView(store: store))
     }
 
@@ -771,11 +773,14 @@ private struct BLERootView: View {
                             store.disconnectSelectedDevice()
                         }
                     }
-                    Button(store.cachedServiceTimestamp == nil
-                           ? "Discover services & characteristics"
-                           : "Refresh services & characteristics") {
+                    // Short labels keep the header inside the 760 pt minimum window;
+                    // the full description is in the tooltip.
+                    Button(store.cachedServiceTimestamp == nil ? "Discover" : "Refresh") {
                         store.discoverSelectedServices()
                     }
+                        .help(store.cachedServiceTimestamp == nil
+                              ? "Discover services and characteristics"
+                              : "Refresh services and characteristics")
                         .disabled(store.selectedID == nil
                                   || store.devices.first(where: { $0.id == store.selectedID })?.isConnectable == false
                                   || store.phase == .scanning

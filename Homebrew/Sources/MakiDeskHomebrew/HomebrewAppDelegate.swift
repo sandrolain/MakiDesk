@@ -17,7 +17,9 @@ final class HomebrewAppDelegate: NSObject, NSApplicationDelegate {
         window.title = "MakiDesk Homebrew"
         window.titlebarAppearsTransparent = false
         window.contentView = NSHostingView(rootView: HomebrewRootView(store: store))
+        // Center first; a saved frame from an earlier run then replaces it.
         window.center()
+        window.setFrameAutosaveName("MakiDeskHomebrew")
         window.makeKeyAndOrderFront(nil)
         self.window = window
         installMainMenu()
