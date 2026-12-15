@@ -45,7 +45,8 @@ final class DockerWindowController: NSObject, NSWindowDelegate {
         window.backgroundColor = store.theme.nsBackground
         window.isOpaque = true
         window.isMovableByWindowBackground = false
-        window.minSize = NSSize(width: 900, height: 560)
+        // The three columns need 220 + 380 + 320 = 920 pt, so the minimum must be wider.
+        window.minSize = NSSize(width: 940, height: 560)
         window.setContentSize(NSSize(width: 1240, height: 780))
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed

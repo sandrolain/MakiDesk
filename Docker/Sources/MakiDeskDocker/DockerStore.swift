@@ -781,6 +781,7 @@ final class DockerStore {
     }
 
     func pullImage() {
+        guard isActionRunning == false else { return }
         guard let reference = promptForText(title: "Pull image",
                                             message: "Enter an image reference, such as nginx:latest.",
                                             placeholder: "registry/repository:tag") else { return }
@@ -788,6 +789,7 @@ final class DockerStore {
     }
 
     func buildImage() {
+        guard isActionRunning == false else { return }
         let panel = NSOpenPanel()
         panel.title = "Choose build context"
         panel.message = "Select a folder containing a Dockerfile."
@@ -803,6 +805,7 @@ final class DockerStore {
     }
 
     func tagImage(_ image: DockerImage) {
+        guard isActionRunning == false else { return }
         guard let tag = promptForText(title: "Tag image",
                                       message: "Enter the new repository and tag.",
                                       placeholder: "repository:tag") else { return }
@@ -811,6 +814,7 @@ final class DockerStore {
     }
 
     func pushImage(_ image: DockerImage) {
+        guard isActionRunning == false else { return }
         guard image.isDangling == false else {
             actionError = "Tag this image before pushing it to a registry."
             return
@@ -823,6 +827,7 @@ final class DockerStore {
     }
 
     func saveImage(_ image: DockerImage) {
+        guard isActionRunning == false else { return }
         let panel = NSSavePanel()
         panel.title = "Save image archive"
         panel.nameFieldStringValue = "\(image.primaryTag.replacingOccurrences(of: ":", with: "-")).tar"
@@ -832,6 +837,7 @@ final class DockerStore {
     }
 
     func createVolume() {
+        guard isActionRunning == false else { return }
         guard let name = promptForText(title: "Create volume",
                                        message: "Choose a name for the new volume.",
                                        placeholder: "volume-name") else { return }
@@ -839,6 +845,7 @@ final class DockerStore {
     }
 
     func createNetwork() {
+        guard isActionRunning == false else { return }
         guard let name = promptForText(title: "Create network",
                                        message: "Choose a name for the new bridge network.",
                                        placeholder: "network-name") else { return }
@@ -846,6 +853,7 @@ final class DockerStore {
     }
 
     func connectContainer(to network: DockerNetwork) {
+        guard isActionRunning == false else { return }
         guard let container = promptForText(title: "Connect container",
                                             message: "Enter a container name or ID to connect to \(network.name).",
                                             placeholder: "container name or ID") else { return }
@@ -854,6 +862,7 @@ final class DockerStore {
     }
 
     func disconnectContainer(_ container: DockerNetworkContainer, from network: DockerNetwork) {
+        guard isActionRunning == false else { return }
         guard DockerConfirm.ask(title: "Disconnect \(container.name)?",
                                 message: "The container will lose network access through \(network.name).",
                                 confirm: "Disconnect") else { return }
@@ -862,6 +871,7 @@ final class DockerStore {
     }
 
     func copyFileToContainer(_ container: DockerContainer) {
+        guard isActionRunning == false else { return }
         let panel = NSOpenPanel()
         panel.title = "Choose file to copy"
         panel.canChooseFiles = true
@@ -877,6 +887,7 @@ final class DockerStore {
     }
 
     func copyFileFromContainer(_ container: DockerContainer) {
+        guard isActionRunning == false else { return }
         guard let source = promptForText(title: "Copy from container",
                                          message: "Enter a file or directory path inside \(container.name).",
                                          placeholder: "/path/in/container") else { return }
@@ -935,6 +946,12 @@ final class DockerStore {
 
     private func runSimple(_ arguments: [String], label: String, timeout: TimeInterval = 60) {
         guard let reader else { return }
+        // Only one action runs at a time. A second start would clear the flag
+        // while the first command is still running.
+        guard isActionRunning == false else {
+            actionError = "Another Docker action is still running. Wait for it to finish, then try again."
+            return
+        }
         isActionRunning = true
         actionLabel = label
         actionMessage = nil
@@ -956,13 +973,15 @@ final class DockerStore {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
-        alert.addButton(withTitle: "Cancel")
+        // The first button is the default, so Return continues and Cancel is second.
         alert.addButton(withTitle: "Continue")
+        alert.addButton(withTitle: "Cancel")
         let field = NSTextField(string: "")
         field.placeholderString = placeholder
         field.frame = NSRect(x: 0, y: 0, width: 300, height: 24)
         alert.accessoryView = field
-        guard alert.runModal() == .alertSecondButtonReturn else { return nil }
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
         let value = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         return value.isEmpty ? nil : value
     }
