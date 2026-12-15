@@ -34,6 +34,9 @@ final class ScreenshotCaptureWatcher {
     private let queue = DispatchQueue(label: "MakiDesk.capture-watch", qos: .utility)
     private var scanning = false
     private var pending = false
+    /// Bumped by `stop()`. A listing that started before it belongs to a folder
+    /// that is no longer watched, so its result is dropped.
+    private var generation: UInt64 = 0
     private var secureInput: () -> Bool = { IsSecureEventInputEnabled() }
 
     private init() {}
@@ -73,6 +76,7 @@ final class ScreenshotCaptureWatcher {
     }
 
     func stop() {
+        generation &+= 1
         watcher?.stop()
         watcher = nil
         folder = nil
@@ -116,6 +120,7 @@ final class ScreenshotCaptureWatcher {
         pending = false
         let path = folder.path
         let previous = known
+        let scanGeneration = generation
 
         queue.async { [weak self] in
             let names = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
@@ -133,7 +138,17 @@ final class ScreenshotCaptureWatcher {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.scanning = false
-                guard self.folder?.path == path else { return }
+                let isCurrent = self.generation == scanGeneration && self.folder?.path == path
+                guard isCurrent else {
+                    // The folder changed while this listing ran. Its result is not
+                    // a baseline for the new folder, so a queued scan rebuilds it
+                    // silently. Otherwise the existing files would be announced.
+                    if self.pending, self.folder != nil {
+                        self.pending = false
+                        self.scan(announce: false)
+                    }
+                    return
+                }
                 // The whole listing is the new baseline, not just the additions:
                 // a file that went away must not be announced twice.
                 self.known = paths

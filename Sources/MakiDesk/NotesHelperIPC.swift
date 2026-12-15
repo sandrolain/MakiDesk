@@ -74,7 +74,9 @@ enum NotesHelperIPC {
             DistributedNotificationCenter.default().post(name: NotesHelperIdentity.requestNotification,
                                                           object: nil)
         } catch {
-            MakiLog.app.error("notes helper request write failed: \(error.localizedDescription, privacy: .public)")
+            // Log the domain and code only: the description can contain the file name.
+            let nsError = error as NSError
+            MakiLog.app.error("notes helper request write failed domain=\(nsError.domain, privacy: .public) code=\(nsError.code, privacy: .public)")
         }
     }
 
@@ -105,7 +107,9 @@ enum NotesHelperIPC {
             DistributedNotificationCenter.default().post(name: NotesHelperIdentity.themeNotification,
                                                           object: nil)
         } catch {
-            MakiLog.app.error("notes helper theme write failed: \(error.localizedDescription, privacy: .public)")
+            // Log the domain and code only: the description can contain the file name.
+            let nsError = error as NSError
+            MakiLog.app.error("notes helper theme write failed domain=\(nsError.domain, privacy: .public) code=\(nsError.code, privacy: .public)")
         }
     }
 
