@@ -332,6 +332,7 @@ final class TerminalWindowController: NSWindowController,
     private var terminalSettings: TerminalSettingsDocument
     private var uiTheme = TerminalUITheme.fallback
     private var addButton: NSButton?
+    private var settingsButton: NSButton?
     private var saveTimer: Timer?
     private var windowFrameTimer: Timer?
     private var layoutRevision: UInt64 = 0
@@ -567,6 +568,7 @@ final class TerminalWindowController: NSWindowController,
                                 target: self, action: #selector(openSettingsAction(_:)))
         settings.isBordered = false
         settings.toolTip = "Terminal Settings"
+        settingsButton = settings
         bar.addArrangedSubview(settings)
         bar.addArrangedSubview(NSView())
 
@@ -2365,6 +2367,8 @@ final class TerminalWindowController: NSWindowController,
         applyQuakeAppearance()
         addButton?.contentTintColor = uiTheme.subtext
         closeButton.contentTintColor = uiTheme.subtext
+        settingsButton?.contentTintColor = uiTheme.subtext
+        agentStatusLabel.textColor = uiTheme.subtext
         reloadSidebar()
         for host in paneViews.values {
             host.accentColor = uiTheme.accent
