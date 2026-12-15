@@ -435,11 +435,7 @@ struct DockerContainersView: View {
                 .help("Sort containers within each group")
                 Spacer()
             }
-            .padding(.horizontal, MakiDesign.Spacing.loose)
-            .frame(height: 30)
-            .frame(maxWidth: .infinity)
-            .background(store.theme.surface)
-            Divider().overlay(store.theme.border)
+            .dockerListToolbar(theme: store.theme)
             if store.connection.failure != nil, store.containers.isEmpty {
                 DockerConnectionProblem(store: store)
             } else if composeGroups.isEmpty && standaloneContainers.isEmpty {

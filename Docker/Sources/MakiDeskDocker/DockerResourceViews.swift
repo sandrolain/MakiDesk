@@ -8,6 +8,21 @@ func dockerTableHeader(_ title: String, theme: DockerUITheme) -> Text {
         .foregroundStyle(theme.text)
 }
 
+extension View {
+    /// The search/filter/actions strip above a resource table: one height,
+    /// one inset and a hairline below, shared by Images, Volumes and Networks.
+    func dockerListToolbar(theme: DockerUITheme) -> some View {
+        self
+            .frame(height: 36)
+            .padding(.horizontal, MakiDesign.Spacing.loose)
+            .frame(maxWidth: .infinity)
+            .background(theme.surface)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(theme.border.opacity(0.5)).frame(height: 1)
+            }
+    }
+}
+
 struct DockerSectionSearch: View {
     @Binding var text: String
     let placeholder: String
@@ -81,13 +96,8 @@ struct DockerImagesView: View {
                     Button("Build image…") { store.buildImage() }
                 }
                 .menuStyle(.borderlessButton)
-                .padding(.trailing, MakiDesign.Spacing.comfortable)
             }
-            .frame(height: 30)
-            .padding(.horizontal, MakiDesign.Spacing.loose)
-            .frame(maxWidth: .infinity)
-            .background(store.theme.surface)
-            Divider().overlay(store.theme.border)
+            .dockerListToolbar(theme: store.theme)
             if store.filteredImages.isEmpty {
                 DockerEmptyView(icon: "square.stack.3d.up",
                                 title: store.images.isEmpty ? "No images" : "No matching images",
@@ -204,13 +214,8 @@ struct DockerVolumesView: View {
                 .menuStyle(.borderlessButton)
                 Button("Create volume…") { store.createVolume() }
                     .buttonStyle(.borderless)
-                    .padding(.trailing, MakiDesign.Spacing.comfortable)
-            }
-            .frame(height: 30)
-            .padding(.horizontal, MakiDesign.Spacing.loose)
-            .frame(maxWidth: .infinity)
-            .background(store.theme.surface)
-            Divider().overlay(store.theme.border)
+                }
+            .dockerListToolbar(theme: store.theme)
             if store.filteredVolumes.isEmpty {
                 DockerEmptyView(icon: "externaldrive",
                                 title: store.volumes.isEmpty ? "No volumes" : "No matching volumes",
@@ -325,13 +330,8 @@ struct DockerNetworksView: View {
                 .menuStyle(.borderlessButton)
                 Button("Create network…") { store.createNetwork() }
                     .buttonStyle(.borderless)
-                    .padding(.trailing, MakiDesign.Spacing.comfortable)
-            }
-            .frame(height: 30)
-            .padding(.horizontal, MakiDesign.Spacing.loose)
-            .frame(maxWidth: .infinity)
-            .background(store.theme.surface)
-            Divider().overlay(store.theme.border)
+                }
+            .dockerListToolbar(theme: store.theme)
             if store.filteredNetworks.isEmpty {
                 DockerEmptyView(icon: "network",
                                 title: store.networks.isEmpty ? "No networks" : "No matching networks",
@@ -413,55 +413,40 @@ struct DockerCleanupView: View {
     @Bindable var store: DockerStore
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                header
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 12)],
-                          spacing: 12) {
-                    DockerCleanupCard(store: store, mode: .containers,
-                                      category: store.diskUsage.containers)
-                    DockerCleanupCard(store: store, mode: .images,
-                                      category: store.diskUsage.images)
-                    DockerCleanupCard(store: store, mode: .volumes,
-                                      category: store.diskUsage.volumes)
-                    DockerCleanupCard(store: store, mode: .networks,
-                                      category: networkCategory)
-                    DockerCleanupCard(store: store, mode: .buildCache,
-                                      category: store.diskUsage.buildCache)
+        VStack(spacing: 0) {
+            DockerSectionHeader(
+                title: "Cleanup",
+                subtitle: "Reclaimable \(DockerFormatting.size(store.diskUsage.reclaimableBytes)) of \(DockerFormatting.size(store.diskUsage.totalBytes))",
+                store: store
+            )
+            ScrollView {
+                VStack(alignment: .leading, spacing: MakiDesign.Spacing.loose) {
+                    if store.isActionRunning == false, let message = store.actionMessage {
+                        Label(message, systemImage: "checkmark.circle.fill")
+                            .font(.callout)
+                            .foregroundStyle(store.theme.success)
+                            .lineLimit(2)
+                    }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 200),
+                                                 spacing: MakiDesign.Spacing.comfortable)],
+                              spacing: MakiDesign.Spacing.comfortable) {
+                        DockerCleanupCard(store: store, mode: .containers,
+                                          category: store.diskUsage.containers)
+                        DockerCleanupCard(store: store, mode: .images,
+                                          category: store.diskUsage.images)
+                        DockerCleanupCard(store: store, mode: .volumes,
+                                          category: store.diskUsage.volumes)
+                        DockerCleanupCard(store: store, mode: .networks,
+                                          category: networkCategory)
+                        DockerCleanupCard(store: store, mode: .buildCache,
+                                          category: store.diskUsage.buildCache)
+                    }
+                    DockerCleanupSummaryActions(store: store)
                 }
-                DockerCleanupSummaryActions(store: store)
+                .padding(MakiDesign.Spacing.loose)
             }
-            .padding(MakiDesign.Spacing.loose)
         }
         .background(store.theme.background)
-    }
-
-    private var header: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Cleanup")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(store.theme.text)
-                Text("Reclaimable \(DockerFormatting.size(store.diskUsage.reclaimableBytes)) of \(DockerFormatting.size(store.diskUsage.totalBytes))")
-                    .font(.callout)
-                    .foregroundStyle(store.theme.subtext)
-            }
-            Spacer()
-            if store.isActionRunning {
-                ProgressView().controlSize(.small)
-                Text(store.actionLabel)
-                    .font(.callout)
-                    .foregroundStyle(store.theme.subtext)
-                    .lineLimit(1)
-            } else if let message = store.actionMessage {
-                Label(message, systemImage: "checkmark.circle.fill")
-                    .font(.callout)
-                    .foregroundStyle(store.theme.subtext)
-                    .lineLimit(2)
-            }
-            if store.isRefreshing { ProgressView().controlSize(.small) }
-            Button("Refresh") { store.refreshNow() }
-        }
     }
 
     private var networkCategory: DockerDiskUsageCategory {
@@ -705,12 +690,14 @@ struct DockerCleanupCard: View {
     let category: DockerDiskUsageCategory
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
+        VStack(alignment: .leading, spacing: MakiDesign.Spacing.regular) {
+            HStack(spacing: MakiDesign.Spacing.regular) {
                 Image(systemName: mode.icon)
                     .foregroundStyle(store.theme.accent)
+                    .frame(width: 18)
                 Text(category.title.isEmpty ? mode.title : category.title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: MakiDesign.contentFontSize, weight: .semibold))
+                    .foregroundStyle(store.theme.text)
                 Spacer()
             }
             Text("\(category.total) items · \(category.active) in use")
@@ -719,6 +706,7 @@ struct DockerCleanupCard: View {
             HStack {
                 Text(category.size)
                     .font(.title2.monospacedDigit())
+                    .foregroundStyle(store.theme.text)
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("reclaim \(store.prunePlan.estimatedSize(for: mode, all: false))")
@@ -744,9 +732,9 @@ struct DockerCleanupCard: View {
             .disabled(store.isActionRunning)
         }
         .padding(MakiDesign.Spacing.comfortable)
-        .background(store.theme.surface, in: RoundedRectangle(cornerRadius: MakiDesign.Radius.row))
+        .background(store.theme.surface, in: RoundedRectangle(cornerRadius: MakiDesign.Radius.card))
         .overlay {
-            RoundedRectangle(cornerRadius: MakiDesign.Radius.row).stroke(store.theme.border.opacity(0.5))
+            RoundedRectangle(cornerRadius: MakiDesign.Radius.card).stroke(store.theme.border.opacity(0.5))
         }
     }
 }
