@@ -164,6 +164,34 @@ final class TmuxSessionTests: XCTestCase {
         XCTAssertEqual(TmuxSession.target(in: command), "$3")
     }
 
+    func testIdentityCheckedManagedAttachCommandIsParsedAndRestorable() {
+        let identity = UUID()
+        let target = "makidesk-pane-\(UUID().uuidString)"
+        let command = TmuxSession.attachCommand(target: target,
+                                                socketName: TmuxSession.managedSocketName,
+                                                referenceID: identity)
+        XCTAssertTrue(TmuxSession.isAttachCommand(command))
+        XCTAssertEqual(TmuxSession.socketName(in: command), TmuxSession.managedSocketName)
+        XCTAssertEqual(TmuxSession.sessionName(in: command), target)
+        XCTAssertEqual(TmuxSession.reference(in: command),
+                       TmuxSession.Reference(target: target,
+                                             socketName: TmuxSession.managedSocketName,
+                                             identity: identity))
+        // A restart must reattach to the same managed session instead of
+        // replacing the pane with the reselection prompt.
+        XCTAssertEqual(TmuxSession.restoreCommand(from: command), command)
+    }
+
+    func testManagedCreateCommandStaysRestorableAfterIdentityWrapping() {
+        let identity = UUID()
+        let command = TmuxSession.command(sessionName: "makidesk-abcd1234",
+                                          environment: [:],
+                                          socketName: TmuxSession.managedSocketName,
+                                          referenceID: identity)
+        XCTAssertEqual(TmuxSession.sessionName(in: command), "makidesk-abcd1234")
+        XCTAssertNotNil(TmuxSession.restoreCommand(from: command))
+    }
+
     private func makeTmux(script: String) throws -> (directory: URL, executable: URL) {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("MakiTmux-\(UUID().uuidString)", isDirectory: true)

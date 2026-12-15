@@ -673,7 +673,18 @@ public enum TmuxSession {
         return UUID(uuidString: String(value))
     }
 
+    /// Attach commands built with a session identity run inside `/bin/sh -c '…'`,
+    /// so their tmux arguments are quoted once more. Unwrap that form so the same
+    /// parsers read both the plain and the scripted commands.
+    private static func unwrapShellScript(_ command: String) -> String {
+        let prefix = "/bin/sh -c '"
+        guard command.hasPrefix(prefix), command.hasSuffix("'") else { return command }
+        let body = command.dropFirst(prefix.count).dropLast()
+        return body.replacingOccurrences(of: "'\\''", with: "'")
+    }
+
     public static func attachedSessionName(in command: String) -> String? {
+        let command = unwrapShellScript(command)
         let parts = command.split(whereSeparator: \.isWhitespace)
         guard let flag = parts.firstIndex(of: "-t"), parts.indices.contains(flag + 1) else { return nil }
         return String(parts[flag + 1]).trimmingCharacters(in: CharacterSet(charactersIn: "'\""))
@@ -691,6 +702,7 @@ public enum TmuxSession {
     }
 
     public static func socketName(in command: String) -> String? {
+        let command = unwrapShellScript(command)
         let parts = command.split(whereSeparator: \.isWhitespace)
         guard let flag = parts.firstIndex(of: "-L"), parts.indices.contains(flag + 1) else {
             return nil
@@ -699,6 +711,7 @@ public enum TmuxSession {
     }
 
     public static func sessionName(in command: String) -> String? {
+        let command = unwrapShellScript(command)
         let parts = command.split(whereSeparator: \.isWhitespace)
         let candidate: String
         if let flag = parts.firstIndex(of: "-s"), parts.indices.contains(flag + 1) {
