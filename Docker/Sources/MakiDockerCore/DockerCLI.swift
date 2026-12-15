@@ -33,9 +33,30 @@ public enum DockerCLIError: Error, Equatable, LocalizedError, Sendable {
         case .cancelled:
             return "The Docker command was cancelled."
         case let .nonZero(code, detail):
-            let trimmed = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmed = DockerErrorText.summarize(detail)
             return trimmed.isEmpty ? "Docker exited with code \(code)." : trimmed
         }
+    }
+}
+
+/// Keeps error text readable: a failed build can print thousands of lines to
+/// stderr, and an alert or banner only needs the end of it.
+public enum DockerErrorText {
+    public static func summarize(_ text: String, maxLines: Int = 8, maxCharacters: Int = 1200) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.isEmpty == false else { return "" }
+        var lines = trimmed.split(separator: "\n", omittingEmptySubsequences: true).map(String.init)
+        var omitted = false
+        if lines.count > maxLines {
+            lines = Array(lines.suffix(maxLines))
+            omitted = true
+        }
+        var result = lines.joined(separator: "\n")
+        if result.count > maxCharacters {
+            result = String(result.suffix(maxCharacters))
+            omitted = true
+        }
+        return omitted ? "…\n" + result : result
     }
 }
 
@@ -54,7 +75,38 @@ public struct DockerCLI: Sendable {
         self.context = context
         var merged = environment
         merged["DOCKER_CLI_HINTS"] = "false"
+        // A GUI launch has a short PATH. Docker looks up `docker-credential-*`
+        // helpers and CLI plugins through it, so add the usual install folders.
+        merged["PATH"] = Self.augmentedPath(existing: merged["PATH"],
+                                            executableDirectory: executableURL.deletingLastPathComponent().path)
         self.environment = merged
+    }
+
+    /// Puts the docker binary's folder and the common tool folders after the
+    /// inherited PATH, without duplicates.
+    public static func augmentedPath(existing: String?,
+                                     executableDirectory: String,
+                                     home: String = NSHomeDirectory()) -> String {
+        var seen = Set<String>()
+        var parts: [String] = []
+        let extra = [
+            executableDirectory,
+            "/usr/local/bin",
+            "/opt/homebrew/bin",
+            "/Applications/Docker.app/Contents/Resources/bin",
+            "\(home)/.docker/bin",
+            "\(home)/.rd/bin",
+            "\(home)/.orbstack/bin",
+            "/usr/bin",
+            "/bin",
+            "/usr/sbin",
+            "/sbin",
+        ]
+        let inherited = (existing ?? "").split(separator: ":").map(String.init)
+        for part in inherited + extra where part.isEmpty == false {
+            if seen.insert(part).inserted { parts.append(part) }
+        }
+        return parts.joined(separator: ":")
     }
 
     public func withContext(_ context: String?) -> DockerCLI {
@@ -97,6 +149,9 @@ public struct DockerCLI: Sendable {
         return result.stdout
     }
 
+    /// How long the readers get to finish after docker itself has exited.
+    private static let pipeGrace: TimeInterval = 2
+
     private static func runBlocking(executableURL: URL,
                                     arguments: [String],
                                     context: String?,
@@ -128,17 +183,17 @@ public struct DockerCLI: Sendable {
 
         let started = Date()
         let group = DispatchGroup()
-        var stdout = Data()
-        var stderr = Data()
+        let stdoutBox = PipeBuffer()
+        let stderrBox = PipeBuffer()
 
         group.enter()
         DispatchQueue.global(qos: .userInitiated).async {
-            stdout = outPipe.fileHandleForReading.readDataToEndOfFile()
+            stdoutBox.set(outPipe.fileHandleForReading.readDataToEndOfFile())
             group.leave()
         }
         group.enter()
         DispatchQueue.global(qos: .userInitiated).async {
-            stderr = errPipe.fileHandleForReading.readDataToEndOfFile()
+            stderrBox.set(errPipe.fileHandleForReading.readDataToEndOfFile())
             group.leave()
         }
 
@@ -148,10 +203,17 @@ public struct DockerCLI: Sendable {
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout,
                                                        execute: timeoutWork)
 
-        group.wait()
+        // Wait for the process first. A credential helper or plugin that
+        // inherited the pipes can outlive docker and keep them open; waiting
+        // for end-of-file before the exit would hang past the timeout.
         process.waitUntilExit()
         handle.markFinished()
         timeoutWork.cancel()
+        // If a grandchild still holds the pipes, stop waiting: the result
+        // then carries only what the readers delivered.
+        _ = group.wait(timeout: .now() + pipeGrace)
+        let stdout = stdoutBox.value
+        let stderr = stderrBox.value
 
         let result = DockerCommandResult(
             stdout: String(decoding: stdout, as: UTF8.self),
@@ -167,6 +229,21 @@ public struct DockerCLI: Sendable {
             throw DockerCLIError.timedOut
         }
         return result
+    }
+}
+
+/// Output of one pipe, written by its reader and read after the exit.
+private final class PipeBuffer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var data = Data()
+
+    func set(_ newData: Data) {
+        lock.lock(); data = newData; lock.unlock()
+    }
+
+    var value: Data {
+        lock.lock(); defer { lock.unlock() }
+        return data
     }
 }
 

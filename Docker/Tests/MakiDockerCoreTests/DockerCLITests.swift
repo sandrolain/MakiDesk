@@ -99,4 +99,46 @@ final class DockerCLITests: XCTestCase {
         XCTAssertEqual(details[0].gateway, "172.20.0.1")
         XCTAssertEqual(details[0].containers.first?.name, "shop-web-1")
     }
+
+    func testRunnerReturnsWhenAChildKeepsThePipesOpen() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("makidesk-docker-pipes-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let script = directory.appendingPathComponent("docker")
+        try """
+        #!/bin/sh
+        sleep 30 &
+        echo started
+        exit 0
+        """.write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755],
+                                              ofItemAtPath: script.path)
+        let cli = DockerCLI(executableURL: script, environment: [:])
+        let started = Date()
+        let result = try await cli.run(["info"], timeout: 10)
+        XCTAssertEqual(result.exitCode, 0)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 6)
+    }
+
+    func testAugmentedPathKeepsOrderAndAddsToolFolders() {
+        let path = DockerCLI.augmentedPath(existing: "/usr/bin:/custom",
+                                           executableDirectory: "/opt/x",
+                                           home: "/Users/u")
+        let parts = path.split(separator: ":").map(String.init)
+        XCTAssertEqual(Array(parts.prefix(2)), ["/usr/bin", "/custom"])
+        XCTAssertTrue(parts.contains("/opt/x"))
+        XCTAssertTrue(parts.contains("/opt/homebrew/bin"))
+        XCTAssertTrue(parts.contains("/Users/u/.docker/bin"))
+        XCTAssertEqual(parts.count, Set(parts).count)
+    }
+
+    func testErrorSummaryKeepsTheTail() {
+        let text = (1...50).map { "line \($0)" }.joined(separator: "\n")
+        let summary = DockerErrorText.summarize(text, maxLines: 3)
+        XCTAssertTrue(summary.hasPrefix("…"))
+        XCTAssertTrue(summary.hasSuffix("line 50"))
+        XCTAssertFalse(summary.contains("line 10"))
+        XCTAssertEqual(DockerErrorText.summarize("  \n"), "")
+    }
 }
