@@ -1067,6 +1067,7 @@ final class WorkspaceStore {
         TerminalController.shared.themeDidChange()
         DockerController.shared.themeDidChange()
         BrowserLauncher.shared.themeDidChange()
+        HomebrewLauncher.shared.themeDidChange()
         NotesHelperLauncher.shared.themeDidChange()
     }
 

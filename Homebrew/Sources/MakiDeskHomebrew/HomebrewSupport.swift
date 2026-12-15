@@ -17,11 +17,21 @@ struct HomebrewUITheme: Equatable {
     var subtext: Color { Color(hex: document.subtext ?? document.foreground) ?? .secondary }
     var accent: Color { Color(hex: document.accent ?? document.cursor) ?? .accentColor }
     var border: Color { Color(hex: document.border ?? document.selectionBackground) ?? surface }
+
+    /// Drives the window's color scheme, so system-colored controls match the palette.
+    var isDark: Bool {
+        guard let rgb = NSColor(hex: document.background)?.usingColorSpace(.sRGB) else {
+            return true
+        }
+        let luminance = 0.2126 * rgb.redComponent + 0.7152 * rgb.greenComponent
+            + 0.0722 * rgb.blueComponent
+        return luminance < 0.5
+    }
 }
 
 enum HomebrewThemeStore {
     static var fileURL: URL {
-        StoredJSONFile.defaultURL(named: "theme.json")
+        StoredJSONFile.defaultURL(named: HomebrewThemeSync.fileName)
     }
 
     static func load() -> TerminalThemeDocument {

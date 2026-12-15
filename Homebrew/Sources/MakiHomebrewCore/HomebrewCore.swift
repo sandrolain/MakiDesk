@@ -4,6 +4,8 @@ import Foundation
 public enum HomebrewCLIError: Error, Equatable, LocalizedError, Sendable {
     case executableNotFound
     case commandFailed(String)
+    /// The command ran past its time limit and was stopped.
+    case timedOut(seconds: Int)
 
     public var errorDescription: String? {
         switch self {
@@ -11,7 +13,27 @@ public enum HomebrewCLIError: Error, Equatable, LocalizedError, Sendable {
             return "Homebrew was not found. Install it or add it to /opt/homebrew/bin or /usr/local/bin."
         case let .commandFailed(detail):
             return detail
+        case let .timedOut(seconds):
+            return "Homebrew did not finish within \(seconds) seconds and was stopped."
         }
+    }
+}
+
+/// Set by the timeout work item, read by the runner after the process exits.
+private final class RunOutcome {
+    private let lock = NSLock()
+    private var didTimeOut = false
+
+    func markTimedOut() {
+        lock.lock()
+        didTimeOut = true
+        lock.unlock()
+    }
+
+    var timedOut: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return didTimeOut
     }
 }
 
@@ -56,6 +78,7 @@ public struct HomebrewCLI: Sendable {
                     return
                 }
                 let stdoutQueue = DispatchQueue(label: "com.makidesk.homebrew.stdout")
+                let outcome = RunOutcome()
                 var stdout = Data()
                 var stderr = Data()
                 let group = DispatchGroup()
@@ -69,11 +92,24 @@ public struct HomebrewCLI: Sendable {
                     stderr = err.fileHandleForReading.readDataToEndOfFile()
                     group.leave()
                 }
-                let timeoutItem = DispatchWorkItem { process.terminate() }
+                let timeoutItem = DispatchWorkItem {
+                    outcome.markTimedOut()
+                    process.terminate()
+                }
                 DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout, execute: timeoutItem)
-                group.wait()
+                // Wait for the main process first. A child process (brew runs Ruby and
+                // other tools) can keep the pipes open after it dies, so the readers
+                // get a bounded grace period instead of an unbounded wait.
                 process.waitUntilExit()
                 timeoutItem.cancel()
+                if group.wait(timeout: .now() + 5) == .timedOut {
+                    continuation.resume(throwing: HomebrewCLIError.timedOut(seconds: Int(timeout)))
+                    return
+                }
+                if outcome.timedOut {
+                    continuation.resume(throwing: HomebrewCLIError.timedOut(seconds: Int(timeout)))
+                    return
+                }
                 let text = String(decoding: stdout, as: UTF8.self)
                 if process.terminationStatus != 0 {
                     let detail = String(decoding: stderr, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)

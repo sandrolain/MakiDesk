@@ -1,17 +1,20 @@
+import Combine
 import SwiftUI
 import MakiHomebrewCore
+import MakiShared
 
 struct HomebrewRootView: View {
     @Bindable var store: HomebrewStore
     @State private var formulaToUninstall: HomebrewFormula?
     @State private var caskToUninstall: HomebrewCask?
     @State private var showCleanupConfirmation = false
+    @State private var showAutoremoveConfirmation = false
     @State private var selectedUnusedID: String?
-    private let theme: HomebrewUITheme
+    @State private var theme: HomebrewUITheme
 
     init(store: HomebrewStore) {
         self.store = store
-        theme = HomebrewUITheme(document: HomebrewThemeStore.load())
+        _theme = State(initialValue: HomebrewUITheme(document: HomebrewThemeStore.load()))
     }
 
     var body: some View {
@@ -23,7 +26,13 @@ struct HomebrewRootView: View {
             detail
         }
         .background(theme.background)
+        .foregroundStyle(theme.text)
         .tint(theme.accent)
+        .preferredColorScheme(theme.isDark ? .dark : .light)
+        .onReceive(DistributedNotificationCenter.default()
+            .publisher(for: HomebrewThemeSync.didChangeNotification)) { _ in
+            theme = HomebrewUITheme(document: HomebrewThemeStore.load())
+        }
         .toolbar { toolbar }
         .alert("Homebrew", isPresented: Binding(
             get: { store.errorMessage != nil },
@@ -57,6 +66,13 @@ struct HomebrewRootView: View {
             }
             Button("Cancel", role: .cancel) {}
         }
+        .confirmationDialog("Remove unused dependencies?",
+                            isPresented: $showAutoremoveConfirmation) {
+            Button("Remove", role: .destructive) { store.autoremove() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This runs brew autoremove. Create a Brewfile backup first if you may need these packages.")
+        }
         .confirmationDialog("Run Homebrew cleanup?", isPresented: $showCleanupConfirmation) {
             Button("Clean Up", role: .destructive) { store.cleanup() }
             Button("Cancel", role: .cancel) {}
@@ -86,6 +102,7 @@ struct HomebrewRootView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
                     .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
                     .background(store.section == section ? theme.selected : .clear,
                                 in: RoundedRectangle(cornerRadius: 7))
                 }
@@ -109,16 +126,20 @@ struct HomebrewRootView: View {
 
     @ViewBuilder
     private var content: some View {
-        switch store.section {
-        case .formulas:
-            formulaList
-        case .casks:
-            caskList
-        case .unused:
-            unusedList
-        case .cleanup:
-            maintenanceView
+        Group {
+            switch store.section {
+            case .formulas:
+                formulaList
+            case .casks:
+                caskList
+            case .unused:
+                unusedList
+            case .cleanup:
+                maintenanceView
+            }
         }
+        .scrollContentBackground(.hidden)
+        .background(theme.surface)
     }
 
     @ViewBuilder
@@ -300,7 +321,7 @@ struct HomebrewRootView: View {
                 Button("Create Brewfile backup") { store.backup() }
                 Button("Cleanup") { showCleanupConfirmation = true }
                     .disabled(store.isActionRunning)
-                Button("Remove unused dependencies") { store.autoremove() }
+                Button("Remove unused dependencies") { showAutoremoveConfirmation = true }
                     .disabled(store.isActionRunning)
             }
             Divider()
