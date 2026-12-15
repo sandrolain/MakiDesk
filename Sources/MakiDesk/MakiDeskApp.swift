@@ -94,8 +94,8 @@ struct MakiDeskApp: App {
                 .font(.caption)
             Divider()
 
-            // The four panels are one click away; everything else lives in a
-            // menu with a single level of nesting.
+            // Grouped by purpose, with a divider between groups: panels and tools,
+            // terminal, helper apps, timers, capture, then dropzones and windows.
             menuButton("Search Windows", keys: shortcutKeys(.searchWindows), icon: "magnifyingglass") {
                 store.applyShortcut(.searchWindows)
             }
@@ -116,6 +116,7 @@ struct MakiDeskApp: App {
                        icon: "checklist") {
                 store.updateChecklistVisible(!store.checklistVisible)
             }
+            Divider()
             menuButton("Utility Bar", keys: shortcutKeys(.toggleUtilityBar),
                        icon: "rectangle.topthird.inset.filled") {
                 store.applyShortcut(.toggleUtilityBar)
@@ -127,6 +128,7 @@ struct MakiDeskApp: App {
                        icon: "rectangle.inset.topthird.filled") {
                 TerminalController.shared.toggleQuake()
             }
+            Divider()
             menuButton("Docker", keys: shortcutKeys(.openDocker), icon: "shippingbox") {
                 DockerController.shared.open()
             }
@@ -171,6 +173,7 @@ struct MakiDeskApp: App {
             } label: {
                 Label("Timers", systemImage: "timer")
             }
+            Divider()
             menuButton("Capture Area…", keys: shortcutKeys(.captureScreenshot),
                        icon: "camera.viewfinder") {
                 ScreenshotAnnotationController.shared.capture()
