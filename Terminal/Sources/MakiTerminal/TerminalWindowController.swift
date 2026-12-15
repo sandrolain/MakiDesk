@@ -2,7 +2,12 @@ import AppKit
 import GhosttyKit
 import MakiShared
 import MakiTerminalCore
+import os
 import QuartzCore
+
+/// Why a saved tmux pane could not be reattached on restore. Logs carry only
+/// the socket class and whether an identity was readable, never session names.
+private let tmuxRestoreLog = Logger(subsystem: "com.makidesk.terminal", category: "tmux-restore")
 
 /// One terminal pane and its focus border (F1).
 final class TerminalPaneHostView: NSView {
@@ -793,6 +798,9 @@ final class TerminalWindowController: NSWindowController,
                             }
                             continue
                         }
+                        let savedSocket = TmuxSession.socketName(in: savedCommand) ?? "none"
+                        let hasIdentity = TmuxSession.reference(in: savedCommand)?.identity != nil
+                        tmuxRestoreLog.notice("Saved tmux pane needs reselection: socket=\(savedSocket, privacy: .public) identity=\(hasIdentity, privacy: .public)")
                         workspace.setCommand(
                             TmuxSession.sessionReselectionRequiredCommand,
                             for: pane
