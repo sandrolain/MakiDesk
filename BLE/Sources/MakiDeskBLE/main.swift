@@ -70,6 +70,22 @@ final class BLEAppDelegate: NSObject, NSApplicationDelegate {
                          keyEquivalent: "w")
         fileItem.submenu = fileMenu
 
+        // Standard Edit menu, so ⌘C, ⌘V, ⌘X, ⌘A and ⌘Z work in text and selectable values.
+        // BLE does not depend on MakiShared, so the menu is written out here.
+        let editItem = NSMenuItem()
+        mainMenu.addItem(editItem)
+        let editMenu = NSMenu(title: "Edit")
+        editMenu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = editMenu.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = editMenu
+
         let windowItem = NSMenuItem()
         mainMenu.addItem(windowItem)
         let windowMenu = NSMenu(title: "Window")
@@ -320,6 +336,8 @@ final class BLEScannerStore: NSObject, @preconcurrency CBCentralManagerDelegate,
     }
 
     func stopScan() {
+        // Sort once when the scan ends. Sorting on every new device made the list jump under the pointer.
+        devices.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         scanTimeout?.cancel()
         scanTimeout = nil
         scanDeadline = nil
@@ -368,9 +386,10 @@ final class BLEScannerStore: NSObject, @preconcurrency CBCentralManagerDelegate,
         pendingReadCharacteristic = nil
         peripheral.delegate = self
         if phase == .connected {
-            detailMessage = "Discovering services to read the selected characteristic…"
-            phase = .discovering
-            peripheral.discoverServices(nil)
+            // Services were discovered on this connection already, so the
+            // characteristic can be read directly instead of rediscovering all of them.
+            detailMessage = "Reading the selected characteristic…"
+            peripheral.readValue(for: characteristic)
         } else {
             detailMessage = "Connecting to \(deviceName(id)) to read the selected characteristic…"
             phase = .connecting
@@ -443,7 +462,6 @@ final class BLEScannerStore: NSObject, @preconcurrency CBCentralManagerDelegate,
                                   advertisedServices: advertisedServices,
                                   discoveredServices: cached,
                                   manufacturerIdentifier: manufacturerIdentifier))
-            devices.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
             if selectedID == nil { select(id) }
         }
         if selectedID == id, serviceCache[id] != nil { select(id) }
