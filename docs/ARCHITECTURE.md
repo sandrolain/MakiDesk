@@ -717,7 +717,13 @@ native group row, including its margins.
 The data path is deliberately CLI-first. `DockerCLI` runs `docker` with
 `Process`, passing arguments as an array (never a shell string), forwarding
 `--context`, reading both pipes on a worker, and enforcing a timeout with a
-TERM-then-KILL escalation. `DockerReader` turns the JSON into values: `docker ps
+TERM-then-KILL escalation. The runner waits for the process exit before the
+pipes (a 2 s grace), so a credential helper or plugin that inherits them cannot
+block it past the timeout. PATH is extended with the docker folder and the usual
+tool folders so `docker-credential-*` helpers are found in a GUI launch. User
+operands follow `--`; stderr in errors keeps only its last lines. Actions are
+tracked in one cancellable task that quitting also cancels, `connect()` carries
+a generation, and streamed logs go through an incremental UTF-8 decoder. `DockerReader` turns the JSON into values: `docker ps
 -a --no-trunc --size --format` with isolated `.Label` fields for the Compose
 project, `docker images`, `docker volume ls`, `docker network ls` plus one
 `network inspect`, and `docker system df -v --format '{{json .}}'`. Labels are

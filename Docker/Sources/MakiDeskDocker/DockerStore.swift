@@ -150,6 +150,8 @@ final class DockerStore {
     /// Bumped by every `connect()`. A slower, older connection must not
     /// overwrite the CLI, contexts or state of a newer one.
     @ObservationIgnored private var connectGeneration = 0
+    /// The running action, kept so the user can cancel it and quitting stops it.
+    @ObservationIgnored private var actionTask: Task<Void, Never>?
     @ObservationIgnored private var refreshRequests = DockerRefreshCoalescer()
     private(set) var windowVisible = false
     @ObservationIgnored private var appActive = true
@@ -164,7 +166,22 @@ final class DockerStore {
         Task { await connect() }
     }
 
+    /// A cancelled command is a result the user asked for, not an error alert.
+    private func reportActionError(_ error: Error) {
+        if let cli = error as? DockerCLIError, cli == .cancelled {
+            actionMessage = "\(actionLabel) cancelled"
+        } else {
+            actionError = error.localizedDescription
+        }
+    }
+
+    /// Cancels the running action. The CLI runner terminates the docker process.
+    func cancelAction() {
+        actionTask?.cancel()
+    }
+
     func stop() {
+        actionTask?.cancel()
         refreshTask?.cancel()
         refreshTask = nil
         containerStatsGeneration += 1
@@ -605,7 +622,7 @@ final class DockerStore {
         actionMessage = nil
         actionError = nil
 
-        Task {
+        actionTask = Task {
             do {
                 for arguments in action.arguments(containerID: container.id) {
                     _ = try await reader.cli.runChecked(arguments,
@@ -613,9 +630,10 @@ final class DockerStore {
                 }
                 actionMessage = "\(action.title) completed for \(name)"
             } catch {
-                actionError = error.localizedDescription
+                reportActionError(error)
             }
             isActionRunning = false
+            actionTask = nil
             await refreshAll(queueIfBusy: true)
         }
     }
@@ -642,7 +660,7 @@ final class DockerStore {
         actionLabel = "\(action.title) \(selected.count) containers"
         actionMessage = nil
         actionError = nil
-        Task {
+        actionTask = Task {
             do {
                 for container in selected {
                     for arguments in action.arguments(containerID: container.id) {
@@ -652,9 +670,10 @@ final class DockerStore {
                 }
                 actionMessage = "\(action.title) completed for \(selected.count) containers"
             } catch {
-                actionError = error.localizedDescription
+                reportActionError(error)
             }
             isActionRunning = false
+            actionTask = nil
             await refreshAll(queueIfBusy: true)
         }
     }
@@ -676,7 +695,7 @@ final class DockerStore {
             actionLabel = "Stop project \(group.name)"
             actionMessage = nil
             actionError = nil
-            Task {
+            actionTask = Task {
                 do {
                     _ = try await reader.cli.runChecked(
                         ["stop", "--time", "10"] + containerIDs,
@@ -684,9 +703,10 @@ final class DockerStore {
                     )
                     actionMessage = "Stopped \(containerIDs.count) containers in \(group.name)"
                 } catch {
-                    actionError = error.localizedDescription
+                    reportActionError(error)
                 }
                 isActionRunning = false
+                actionTask = nil
                 await refreshAll(queueIfBusy: true)
             }
             return
@@ -708,7 +728,7 @@ final class DockerStore {
         actionMessage = nil
         actionError = nil
 
-        Task {
+        actionTask = Task {
             do {
                 let services = group.containers.compactMap { $0.compose?.service }
                 _ = try await reader.cli.runChecked(
@@ -716,9 +736,10 @@ final class DockerStore {
                                                     timeout: 120)
                 actionMessage = "\(action.title) completed for \(group.name)"
             } catch {
-                actionError = error.localizedDescription
+                reportActionError(error)
             }
             isActionRunning = false
+            actionTask = nil
             await refreshAll(queueIfBusy: true)
         }
     }
@@ -746,7 +767,7 @@ final class DockerStore {
         actionLabel = title
         actionMessage = nil
         actionError = nil
-        Task {
+        actionTask = Task {
             do {
                 let result = try await reader.cli.run(mode.arguments(all: all),
                                                       timeout: mode.timeout)
@@ -756,9 +777,10 @@ final class DockerStore {
                 let reclaimed = DockerPruneOutput.reclaimedSummary(result.stdout)
                 actionMessage = reclaimed.map { "\(title): \($0)" } ?? "\(title) completed"
             } catch {
-                actionError = error.localizedDescription
+                reportActionError(error)
             }
             isActionRunning = false
+            actionTask = nil
             await refreshAll(queueIfBusy: true)
         }
     }
@@ -969,14 +991,15 @@ final class DockerStore {
         actionLabel = label
         actionMessage = nil
         actionError = nil
-        Task {
+        actionTask = Task {
             do {
                 _ = try await reader.cli.runChecked(arguments, timeout: timeout)
                 actionMessage = "\(label) completed"
             } catch {
-                actionError = error.localizedDescription
+                reportActionError(error)
             }
             isActionRunning = false
+            actionTask = nil
             await refreshAll(queueIfBusy: true)
         }
     }
@@ -1010,7 +1033,7 @@ final class DockerStore {
         do {
             return try await reader.inspect(id: container.id)
         } catch {
-            actionError = error.localizedDescription
+            reportActionError(error)
             return nil
         }
     }

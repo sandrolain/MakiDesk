@@ -588,6 +588,10 @@ struct DockerSectionHeader: View {
                     .font(.callout)
                     .foregroundStyle(store.theme.subtext)
                     .lineLimit(1)
+                Button("Cancel") { store.cancelAction() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Stop the running docker command")
             }
             if let message = store.lastError {
                 HStack(spacing: 6) {

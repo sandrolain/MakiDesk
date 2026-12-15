@@ -60,7 +60,7 @@ final class DockerAppDelegate: NSObject, NSApplicationDelegate {
         if store.isActionRunning {
             guard DockerConfirm.ask(
                 title: "Quit while Docker is working?",
-                message: "A Docker command is still running. Quitting the window does not cancel the command on the daemon, but you will lose its result.",
+                message: "A Docker command is still running. Quitting stops the docker process on this Mac; work already handed to the daemon may continue there, but you will lose its result.",
                 confirm: "Quit"
             ) else {
                 return .terminateCancel

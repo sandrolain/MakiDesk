@@ -958,7 +958,11 @@ sections; **Cleanup** has no search field.
 
 - **Close and quit.** `⌘W` hides the Docker window and leaves the helper
   running for the next open. `⌘Q` quits MakiDesk Docker; if a Docker action is
-  still running, it asks before quitting.
+  still running, it asks before quitting and then stops the docker process.
+- **Cancel an action.** While an action runs, the window header shows its name
+  and a **Cancel** button that stops the docker command. Only one action runs
+  at a time. Long error output (for example a failed build) is shortened to its
+  last lines.
 
 - **Containers.** The list groups containers by Compose project and puts
   containers without a project under **Standalone**. A Compose group opens the
