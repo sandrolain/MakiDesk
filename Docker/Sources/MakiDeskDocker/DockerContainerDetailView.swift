@@ -54,7 +54,7 @@ struct DockerContainerDetailView: View {
                 DockerInspectTabView(store: store, container: container, model: inspect)
             }
         }
-        .background(store.theme.background)
+        .background(store.theme.content)
         .task(id: container.id) { inspect.load(container: container, store: store) }
         .onChange(of: container.id) { _, _ in
             logs.stop()
@@ -567,7 +567,7 @@ struct DockerProcessesTabView: View {
                 .tableStyle(.inset(alternatesRowBackgrounds: false))
                 .tableColumnHeaders(.visible)
                 .scrollContentBackground(.hidden)
-                .background(store.theme.surface)
+                .background(store.theme.content)
                 .foregroundStyle(store.theme.text)
                 .environment(\.colorScheme, store.theme.isDark ? .dark : .light)
                 .background(DockerTableHeaderTheme<DockerProcess>(

@@ -40,7 +40,7 @@ struct DockerCleanupView: View {
                 .padding(MakiDesign.Spacing.loose)
             }
         }
-        .background(store.theme.background)
+        .background(store.theme.content)
     }
 
     private var networkCategory: DockerDiskUsageCategory {
@@ -161,7 +161,7 @@ struct DockerCleanupPreviewView: View {
             }
             .padding(MakiDesign.Spacing.loose)
         }
-        .background(store.theme.background)
+        .background(store.theme.content)
     }
 
     private var standardPruneResources: [DockerPrunePreviewGroup] {

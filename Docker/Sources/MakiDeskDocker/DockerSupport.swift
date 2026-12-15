@@ -23,6 +23,11 @@ struct DockerUITheme: Equatable {
     var nsBackground: NSColor { NSColor(hex: document.background) ?? .windowBackgroundColor }
     var nsSurface: NSColor { NSColor(hex: document.surface ?? document.background) ?? nsBackground }
 
+    /// The one fill of every content area (lists, tables, empty states,
+    /// detail panes), so sections never differ. Header and toolbar strips use
+    /// `surface` on top of it.
+    var content: Color { background }
+
     var isDark: Bool { document.isDark }
 
     // Status colours live here so a running container, a healthy badge and the

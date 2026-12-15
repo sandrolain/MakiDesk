@@ -36,7 +36,7 @@ struct DockerDetailPane: View {
                 DockerCleanupDetailView(store: store)
             }
         }
-        .background(store.theme.background)
+        .background(store.theme.content)
     }
 
     private func placeholder(_ title: String, icon: String) -> some View {

@@ -473,7 +473,6 @@ struct DockerContainersView: View {
                 .listStyle(.inset)
                 .tint(store.theme.accent)
                 .scrollContentBackground(.hidden)
-                .listRowBackground(store.theme.background)
                 .environment(\.colorScheme, store.theme.isDark ? .dark : .light)
                 .onChange(of: store.selectedContainerIDs) { _, ids in
                     if let current = store.selectedContainerID, ids.contains(current) == false {
@@ -492,7 +491,7 @@ struct DockerContainersView: View {
                 }
             }
         }
-        .background(store.theme.background)
+        .background(store.theme.content)
     }
 
     private var composeGroups: [DockerContainerGroup] {
@@ -544,7 +543,7 @@ struct DockerContainersView: View {
         DockerContainerRow(store: store, container: container)
             .padding(.leading, indent)
             .tag(container.id)
-            .listRowBackground(isSelected ? store.theme.surfaceSelected : store.theme.background)
+            .listRowBackground(isSelected ? store.theme.surfaceSelected : store.theme.content)
             .contextMenu {
                 containerMenu(store: store, container: container)
             }

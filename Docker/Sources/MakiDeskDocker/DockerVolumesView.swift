@@ -83,7 +83,7 @@ struct DockerVolumesView: View {
                 .tableStyle(.inset(alternatesRowBackgrounds: false))
                 .tableColumnHeaders(.visible)
                 .scrollContentBackground(.hidden)
-                .background(store.theme.surface)
+                .background(store.theme.content)
                 .foregroundStyle(store.theme.text)
                 .environment(\.colorScheme, store.theme.isDark ? .dark : .light)
                 .background(DockerTableHeaderTheme(
@@ -109,7 +109,7 @@ struct DockerVolumesView: View {
                 }
             }
         }
-        .background(store.theme.background)
+        .background(store.theme.content)
     }
 
     private var sortedVolumes: [DockerVolume] {

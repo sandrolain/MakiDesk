@@ -80,7 +80,7 @@ struct DockerNetworksView: View {
                 .tableStyle(.inset(alternatesRowBackgrounds: false))
                 .tableColumnHeaders(.visible)
                 .scrollContentBackground(.hidden)
-                .background(store.theme.surface)
+                .background(store.theme.content)
                 .foregroundStyle(store.theme.text)
                 .environment(\.colorScheme, store.theme.isDark ? .dark : .light)
                 .background(DockerTableHeaderTheme(
@@ -108,7 +108,7 @@ struct DockerNetworksView: View {
                 }
             }
         }
-        .background(store.theme.background)
+        .background(store.theme.content)
     }
 
     private var sortedNetworks: [DockerNetwork] {
