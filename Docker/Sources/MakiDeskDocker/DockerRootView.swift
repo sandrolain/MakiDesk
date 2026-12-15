@@ -155,6 +155,10 @@ struct DockerSidebarView: View {
                 .padding(.bottom, 10)
             }
             .scrollContentBackground(.hidden)
+            .focusable()
+            .focusEffectDisabled()
+            .onKeyPress(.upArrow) { moveSection(by: -1) }
+            .onKeyPress(.downArrow) { moveSection(by: 1) }
 
             Divider().overlay(store.theme.border.opacity(0.6))
 
@@ -166,6 +170,16 @@ struct DockerSidebarView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(store.theme.background)
         .tint(store.theme.accent)
+    }
+
+    /// Arrow keys move through the sections, like a native sidebar list.
+    private func moveSection(by offset: Int) -> KeyPress.Result {
+        let all = DockerSection.allCases
+        guard let index = all.firstIndex(of: store.section) else { return .ignored }
+        let next = index + offset
+        guard all.indices.contains(next) else { return .handled }
+        store.section = all[next]
+        return .handled
     }
 
     private func sidebarTitle(_ title: String) -> some View {
@@ -248,8 +262,8 @@ private struct DockerSidebarSectionRow: View {
                     .font(.callout.monospacedDigit())
                     .foregroundStyle(store.theme.subtext)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
+            .padding(.horizontal, MakiDesign.Spacing.regular + 2)
+            .padding(.vertical, MakiDesign.Spacing.compact + 1)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .background(
