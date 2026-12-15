@@ -121,6 +121,9 @@ struct DockerRootView: View {
                     .accessibilityLabel("Refreshing Docker")
             }
         }
+        // The system draws a glass capsule behind toolbar items; the spinner
+        // reads better without one.
+        .sharedBackgroundVisibility(.hidden)
     }
 }
 
