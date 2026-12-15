@@ -587,37 +587,44 @@ struct DockerSectionHeader: View {
     let subtitle: String
     @Bindable var store: DockerStore
 
+    private typealias Space = MakiDesign.Spacing
+
     var body: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Space.regular) {
+            VStack(alignment: .leading, spacing: Space.hairline) {
                 Text(title)
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(store.theme.text)
                 Text(subtitle)
                     .font(.callout)
                     .foregroundStyle(store.theme.subtext)
-            }
-            Spacer()
-            if store.isActionRunning {
-                ProgressView().controlSize(.small)
-                Text(store.actionLabel)
-                    .font(.callout)
-                    .foregroundStyle(store.theme.subtext)
                     .lineLimit(1)
-                Button("Cancel") { store.cancelAction() }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help("Stop the running docker command")
+            }
+            // Status lives on its own line, so a long error cannot squeeze the title.
+            if store.isActionRunning {
+                banner(tint: store.theme.accent) {
+                    ProgressView().controlSize(.small)
+                    Text(store.actionLabel)
+                        .font(.callout)
+                        .foregroundStyle(store.theme.text)
+                        .lineLimit(1)
+                    Spacer(minLength: Space.regular)
+                    Button("Cancel") { store.cancelAction() }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .help("Stop the running docker command")
+                }
             }
             if let message = store.lastError {
-                HStack(spacing: 6) {
+                banner(tint: store.theme.warning) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(store.theme.warning)
                     Text(errorSummary(message))
                         .font(.callout)
-                        .foregroundStyle(store.theme.warning)
+                        .foregroundStyle(store.theme.text)
                         .lineLimit(2)
                         .truncationMode(.tail)
+                    Spacer(minLength: Space.regular)
                     Button("Retry") { store.refreshNow() }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
@@ -625,9 +632,28 @@ struct DockerSectionHeader: View {
                 .help(message)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Space.loose)
+        .padding(.vertical, Space.comfortable)
         .background(store.theme.surface)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(store.theme.border.opacity(0.5)).frame(height: 1)
+        }
+    }
+
+    private func banner<Content: View>(tint: Color,
+                                       @ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: Space.regular) {
+            content()
+        }
+        .padding(.horizontal, Space.comfortable)
+        .padding(.vertical, Space.compact)
+        .background(tint.opacity(0.12),
+                    in: RoundedRectangle(cornerRadius: MakiDesign.Radius.row))
+        .overlay {
+            RoundedRectangle(cornerRadius: MakiDesign.Radius.row)
+                .stroke(tint.opacity(0.28))
+        }
     }
 
     private func errorSummary(_ message: String) -> String {
@@ -651,7 +677,7 @@ struct DockerContainerRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(container.displayName)
-                        .font(.system(size: 14.5, weight: .semibold))
+                        .font(.system(size: MakiDesign.contentFontSize + 1, weight: .semibold))
                         .foregroundStyle(store.theme.text)
                         .lineLimit(1)
                     if container.compose?.oneOff == true {
@@ -684,7 +710,7 @@ struct DockerContainerRow: View {
                 if container.displayPorts != "—" {
                     Text(container.displayPorts)
                         .font(.callout.monospacedDigit())
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(store.theme.info)
                         .lineLimit(1)
                 }
             }
@@ -709,7 +735,7 @@ struct DockerContainerRow: View {
             .help(container.isRunning ? "Stop container" :
                     (container.isPaused ? "Resume container" : "Start container"))
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, MakiDesign.Spacing.tight + 1)
         .contentShape(Rectangle())
     }
 
