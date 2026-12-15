@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import MakiShared
 
 public enum HomebrewCLIError: Error, Equatable, LocalizedError, Sendable {
     case executableNotFound
@@ -16,24 +17,6 @@ public enum HomebrewCLIError: Error, Equatable, LocalizedError, Sendable {
         case let .timedOut(seconds):
             return "Homebrew did not finish within \(seconds) seconds and was stopped."
         }
-    }
-}
-
-/// Set by the timeout work item, read by the runner after the process exits.
-private final class RunOutcome {
-    private let lock = NSLock()
-    private var didTimeOut = false
-
-    func markTimedOut() {
-        lock.lock()
-        didTimeOut = true
-        lock.unlock()
-    }
-
-    var timedOut: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return didTimeOut
     }
 }
 
@@ -62,63 +45,29 @@ public struct HomebrewCLI: Sendable {
 
     public func run(_ arguments: [String], timeout: TimeInterval = 30) async throws -> String {
         guard isAvailable else { throw HomebrewCLIError.executableNotFound }
-        return try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .utility).async {
-                let process = Process()
-                process.executableURL = executableURL
-                process.arguments = arguments
-                process.environment = environment
-                process.standardInput = FileHandle.nullDevice
-                let out = Pipe()
-                let err = Pipe()
-                process.standardOutput = out
-                process.standardError = err
-                do { try process.run() } catch {
-                    continuation.resume(throwing: HomebrewCLIError.commandFailed(error.localizedDescription))
-                    return
-                }
-                let stdoutQueue = DispatchQueue(label: "com.makidesk.homebrew.stdout")
-                let outcome = RunOutcome()
-                var stdout = Data()
-                var stderr = Data()
-                let group = DispatchGroup()
-                group.enter()
-                stdoutQueue.async {
-                    stdout = out.fileHandleForReading.readDataToEndOfFile()
-                    group.leave()
-                }
-                group.enter()
-                DispatchQueue.global(qos: .utility).async {
-                    stderr = err.fileHandleForReading.readDataToEndOfFile()
-                    group.leave()
-                }
-                let timeoutItem = DispatchWorkItem {
-                    outcome.markTimedOut()
-                    process.terminate()
-                }
-                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout, execute: timeoutItem)
-                // Wait for the main process first. A child process (brew runs Ruby and
-                // other tools) can keep the pipes open after it dies, so the readers
-                // get a bounded grace period instead of an unbounded wait.
-                process.waitUntilExit()
-                timeoutItem.cancel()
-                if group.wait(timeout: .now() + 5) == .timedOut {
-                    continuation.resume(throwing: HomebrewCLIError.timedOut(seconds: Int(timeout)))
-                    return
-                }
-                if outcome.timedOut {
-                    continuation.resume(throwing: HomebrewCLIError.timedOut(seconds: Int(timeout)))
-                    return
-                }
-                let text = String(decoding: stdout, as: UTF8.self)
-                if process.terminationStatus != 0 {
-                    let detail = String(decoding: stderr, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-                    continuation.resume(throwing: HomebrewCLIError.commandFailed(detail.isEmpty ? "brew exited with code \(process.terminationStatus)" : detail))
-                } else {
-                    continuation.resume(returning: text)
-                }
+        let result: BoundedProcess.Result
+        do {
+            result = try await BoundedProcess.run(executable: executableURL,
+                                                  arguments: arguments,
+                                                  environment: environment,
+                                                  timeout: timeout)
+        } catch let failure as BoundedProcess.Failure {
+            switch failure {
+            case let .launchFailed(detail):
+                throw HomebrewCLIError.commandFailed(detail)
+            case .timedOut:
+                throw HomebrewCLIError.timedOut(seconds: Int(timeout))
             }
         }
+        let text = String(decoding: result.stdout, as: UTF8.self)
+        if result.status != 0 {
+            let detail = String(decoding: result.stderr, as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            throw HomebrewCLIError.commandFailed(detail.isEmpty
+                ? "brew exited with code \(result.status)"
+                : detail)
+        }
+        return text
     }
 }
 
