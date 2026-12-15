@@ -37,7 +37,7 @@ struct DockerContainerDetailView: View {
                 }
             }
             .pickerStyle(.segmented)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, MakiDesign.Spacing.loose)
             .padding(.vertical, 8)
             Divider().overlay(store.theme.border)
             switch tab {
@@ -168,7 +168,7 @@ struct DockerContainerDetailView: View {
             .buttonStyle(.bordered)
             .controlSize(.regular)
         }
-        .padding(14)
+        .padding(MakiDesign.Spacing.loose)
         .background(store.theme.surface.opacity(0.45))
     }
 
@@ -203,7 +203,7 @@ struct DockerContainerDetailView: View {
                             }
                         }
                     }
-                    .padding(10)
+                    .padding(MakiDesign.Spacing.comfortable)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(store.theme.surface,
                                 in: RoundedRectangle(cornerRadius: MakiDesign.Radius.row, style: .continuous))
@@ -263,7 +263,7 @@ struct DockerContainerDetailView: View {
                 .controlSize(.regular)
 
             }
-            .padding(16)
+            .padding(MakiDesign.Spacing.loose)
         }
     }
 
@@ -395,7 +395,7 @@ struct DockerLogsTabView: View {
             }
             .buttonStyle(.bordered)
             .controlSize(.regular)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, MakiDesign.Spacing.loose)
             .padding(.vertical, 8)
 
             Divider().overlay(store.theme.border)
@@ -416,7 +416,7 @@ struct DockerLogsTabView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.regular)
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, MakiDesign.Spacing.loose)
             .padding(.vertical, 6)
         }
         .task(id: "\(container.id)|\(store.executableURL?.path ?? "")") {
@@ -484,7 +484,7 @@ struct DockerStatsTabView: View {
                     .chartYScale(domain: 0...100)
                     .chartYAxisLabel("Percent")
                     .frame(height: 190)
-                    .padding(10)
+                    .padding(MakiDesign.Spacing.comfortable)
                     .background(store.theme.surface, in: RoundedRectangle(cornerRadius: MakiDesign.Radius.row))
                 }
                 if stats.isRunning {
@@ -493,7 +493,7 @@ struct DockerStatsTabView: View {
                         .foregroundStyle(store.theme.subtext)
                 }
             }
-            .padding(16)
+            .padding(MakiDesign.Spacing.loose)
         }
         .task(id: container.id) {
             stats.start(container: container, store: store,
@@ -544,7 +544,7 @@ struct DockerProcessesTabView: View {
                 .disabled(processes.isRunning == false)
             }
             .font(.callout)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, MakiDesign.Spacing.comfortable)
             .padding(.vertical, 8)
 
             if processes.processes.isEmpty {
@@ -606,7 +606,7 @@ struct DockerStatCard: View {
                 .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
+        .padding(MakiDesign.Spacing.comfortable)
         .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: MakiDesign.Radius.row))
     }
 }
@@ -639,7 +639,7 @@ struct DockerInspectTabView: View {
                             Text("Environment (\(summary.environment.count))")
                                 .font(.callout.weight(.medium))
                         }
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, MakiDesign.Spacing.loose)
                         .padding(.top, 8)
                     }
                     if summary.labels.isEmpty == false {
@@ -655,7 +655,7 @@ struct DockerInspectTabView: View {
                             Text("Labels (\(summary.labels.count))")
                                 .font(.callout.weight(.medium))
                         }
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, MakiDesign.Spacing.loose)
                     }
                     HStack {
                         Text("Raw JSON")
@@ -665,12 +665,12 @@ struct DockerInspectTabView: View {
                             .buttonStyle(.bordered)
                             .controlSize(.regular)
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, MakiDesign.Spacing.loose)
                     .padding(.top, 8)
                     Text("Environment values are redacted in this JSON. Reveal them above when needed.")
                         .font(.callout)
                         .foregroundStyle(store.theme.subtext)
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, MakiDesign.Spacing.loose)
                     DockerTextView(text: summary.rawJSON, theme: store.theme,
                                    syntaxHighlighted: true)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)

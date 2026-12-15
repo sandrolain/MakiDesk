@@ -32,7 +32,7 @@ struct DockerSectionSearch: View {
                 .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, 9)
+        .padding(.horizontal, MakiDesign.Spacing.regular)
         .frame(minWidth: 130, maxWidth: 230)
         .frame(height: 26)
         .background(theme.surface, in: RoundedRectangle(cornerRadius: MakiDesign.Radius.field, style: .continuous))
@@ -81,10 +81,10 @@ struct DockerImagesView: View {
                     Button("Build image…") { store.buildImage() }
                 }
                 .menuStyle(.borderlessButton)
-                .padding(.trailing, 12)
+                .padding(.trailing, MakiDesign.Spacing.comfortable)
             }
             .frame(height: 30)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, MakiDesign.Spacing.loose)
             .frame(maxWidth: .infinity)
             .background(store.theme.surface)
             Divider().overlay(store.theme.border)
@@ -204,10 +204,10 @@ struct DockerVolumesView: View {
                 .menuStyle(.borderlessButton)
                 Button("Create volume…") { store.createVolume() }
                     .buttonStyle(.borderless)
-                    .padding(.trailing, 12)
+                    .padding(.trailing, MakiDesign.Spacing.comfortable)
             }
             .frame(height: 30)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, MakiDesign.Spacing.loose)
             .frame(maxWidth: .infinity)
             .background(store.theme.surface)
             Divider().overlay(store.theme.border)
@@ -325,10 +325,10 @@ struct DockerNetworksView: View {
                 .menuStyle(.borderlessButton)
                 Button("Create network…") { store.createNetwork() }
                     .buttonStyle(.borderless)
-                    .padding(.trailing, 12)
+                    .padding(.trailing, MakiDesign.Spacing.comfortable)
             }
             .frame(height: 30)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, MakiDesign.Spacing.loose)
             .frame(maxWidth: .infinity)
             .background(store.theme.surface)
             Divider().overlay(store.theme.border)
@@ -431,7 +431,7 @@ struct DockerCleanupView: View {
                 }
                 DockerCleanupSummaryActions(store: store)
             }
-            .padding(16)
+            .padding(MakiDesign.Spacing.loose)
         }
         .background(store.theme.background)
     }
@@ -517,7 +517,7 @@ struct DockerCleanupSummaryActions: View {
             }
             .disabled(store.isActionRunning)
         }
-        .padding(12)
+        .padding(MakiDesign.Spacing.comfortable)
         .background(store.theme.surface, in: RoundedRectangle(cornerRadius: MakiDesign.Radius.card))
         .overlay {
             RoundedRectangle(cornerRadius: MakiDesign.Radius.card).stroke(store.theme.border.opacity(0.5))
@@ -549,7 +549,7 @@ struct DockerCleanupSummaryActions: View {
                 .tint(isDestructive ? store.theme.warning : store.theme.accent)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
+        .padding(MakiDesign.Spacing.comfortable)
         .background(store.theme.background.opacity(0.5), in: RoundedRectangle(cornerRadius: MakiDesign.Radius.row))
         .overlay {
             RoundedRectangle(cornerRadius: MakiDesign.Radius.row).stroke(store.theme.border.opacity(0.4))
@@ -580,7 +580,7 @@ struct DockerCleanupPreviewView: View {
                            lines: store.prunePlan.lines(for: .all),
                            resources: allPruneResources)
             }
-            .padding(16)
+            .padding(MakiDesign.Spacing.loose)
         }
         .background(store.theme.background)
     }
@@ -683,7 +683,7 @@ struct DockerCleanupPreviewView: View {
                         }
                     }
                 }
-                .padding(10)
+                .padding(MakiDesign.Spacing.comfortable)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(store.theme.surface, in: RoundedRectangle(cornerRadius: MakiDesign.Radius.row))
                 .overlay {
@@ -691,7 +691,7 @@ struct DockerCleanupPreviewView: View {
                 }
             }
         }
-        .padding(12)
+        .padding(MakiDesign.Spacing.comfortable)
         .background(accent.opacity(0.07), in: RoundedRectangle(cornerRadius: MakiDesign.Radius.card))
         .overlay {
             RoundedRectangle(cornerRadius: MakiDesign.Radius.card).stroke(accent.opacity(0.22))
@@ -743,7 +743,7 @@ struct DockerCleanupCard: View {
             .controlSize(.small)
             .disabled(store.isActionRunning)
         }
-        .padding(12)
+        .padding(MakiDesign.Spacing.comfortable)
         .background(store.theme.surface, in: RoundedRectangle(cornerRadius: MakiDesign.Radius.row))
         .overlay {
             RoundedRectangle(cornerRadius: MakiDesign.Radius.row).stroke(store.theme.border.opacity(0.5))
@@ -839,7 +839,7 @@ struct DockerImageDetailView: View {
                     Button("Copy ID") { store.copyToPasteboard(image.id) }
                 }
             }
-            .padding(16)
+            .padding(MakiDesign.Spacing.loose)
         }
     }
 }
@@ -869,7 +869,7 @@ struct DockerVolumeDetailView: View {
                     Button("Copy name") { store.copyToPasteboard(volume.name) }
                 }
             }
-            .padding(16)
+            .padding(MakiDesign.Spacing.loose)
         }
     }
 }
@@ -922,7 +922,7 @@ struct DockerNetworkDetailView: View {
                     Button("Copy ID") { store.copyToPasteboard(network.id) }
                 }
             }
-            .padding(16)
+            .padding(MakiDesign.Spacing.loose)
         }
     }
 }

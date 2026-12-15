@@ -137,12 +137,12 @@ struct DockerSidebarView: View {
                     }
 
                     sidebarTitle("Context")
-                        .padding(.top, 12)
+                        .padding(.top, MakiDesign.Spacing.comfortable)
                     if store.contexts.isEmpty {
                         Text(store.currentContext ?? "No context")
                             .font(.callout)
                             .foregroundStyle(store.theme.subtext)
-                            .padding(.horizontal, 10)
+                            .padding(.horizontal, MakiDesign.Spacing.comfortable)
                             .padding(.vertical, 5)
                     } else {
                         ForEach(store.contexts) { context in
@@ -151,8 +151,8 @@ struct DockerSidebarView: View {
                     }
                 }
                 .padding(.horizontal, 8)
-                .padding(.top, 14)
-                .padding(.bottom, 10)
+                .padding(.top, MakiDesign.Spacing.loose)
+                .padding(.bottom, MakiDesign.Spacing.comfortable)
             }
             .scrollContentBackground(.hidden)
             .focusable()
@@ -163,7 +163,7 @@ struct DockerSidebarView: View {
             Divider().overlay(store.theme.border.opacity(0.6))
 
             DockerConnectionFooter(store: store)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, MakiDesign.Spacing.comfortable)
                 .padding(.vertical, 8)
                 .background(store.theme.surface.opacity(0.6))
         }
@@ -187,7 +187,7 @@ struct DockerSidebarView: View {
             .font(.callout.weight(.semibold))
             .foregroundStyle(store.theme.subtext)
             .textCase(.uppercase)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, MakiDesign.Spacing.comfortable)
             .padding(.bottom, 3)
     }
 
@@ -216,7 +216,7 @@ struct DockerSidebarView: View {
                         .foregroundStyle(store.theme.subtext)
                 }
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, MakiDesign.Spacing.comfortable)
             .padding(.vertical, 6)
             .contentShape(Rectangle())
             .background(
@@ -262,7 +262,7 @@ private struct DockerSidebarSectionRow: View {
                     .font(.callout.monospacedDigit())
                     .foregroundStyle(store.theme.subtext)
             }
-            .padding(.horizontal, MakiDesign.Spacing.regular + 2)
+            .padding(.horizontal, MakiDesign.Spacing.comfortable)
             .padding(.vertical, MakiDesign.Spacing.compact + 1)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
@@ -364,7 +364,7 @@ struct DockerContainersView: View {
                             .foregroundStyle(store.theme.subtext)
                     }
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, MakiDesign.Spacing.loose)
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(store.theme.surface)
@@ -387,7 +387,7 @@ struct DockerContainersView: View {
                     }
                     Spacer()
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, MakiDesign.Spacing.loose)
                 .padding(.top, 5)
                 .background(store.theme.surface)
             }
@@ -435,7 +435,7 @@ struct DockerContainersView: View {
                 .help("Sort containers within each group")
                 Spacer()
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, MakiDesign.Spacing.loose)
             .frame(height: 30)
             .frame(maxWidth: .infinity)
             .background(store.theme.surface)
