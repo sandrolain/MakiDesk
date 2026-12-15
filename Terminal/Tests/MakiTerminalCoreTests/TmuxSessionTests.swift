@@ -192,6 +192,27 @@ final class TmuxSessionTests: XCTestCase {
         XCTAssertNotNil(TmuxSession.restoreCommand(from: command))
     }
 
+    func testRecoveryReplacesOnlyTheStalePaneWithAVerifiedAttach() {
+        let stale = PaneID()
+        let kept = PaneID()
+        var workspace = TerminalWorkspace(title: "tmux", firstPane: stale)
+        XCTAssertTrue(workspace.split(stale, orientation: .sideBySide, newPane: kept) != nil)
+        workspace.setCommand(TmuxSession.sessionReselectionRequiredCommand, for: stale)
+        workspace.setCommand("/bin/zsh -l", for: kept)
+        XCTAssertTrue(TmuxSession.isSessionReselectionRequiredCommand(workspace.command(for: stale) ?? ""))
+
+        let identity = UUID()
+        let target = "makidesk-pane-\(UUID().uuidString)"
+        workspace.setCommand(TmuxSession.attachCommand(target: target,
+                                                       socketName: TmuxSession.managedSocketName,
+                                                       referenceID: identity), for: stale)
+
+        XCTAssertFalse(TmuxSession.isSessionReselectionRequiredCommand(workspace.command(for: stale) ?? ""))
+        XCTAssertEqual(workspace.tmuxReference(for: stale)?.identity, identity)
+        XCTAssertEqual(workspace.command(for: kept), "/bin/zsh -l")
+        XCTAssertEqual(workspace.paneCount, 2)
+    }
+
     private func makeTmux(script: String) throws -> (directory: URL, executable: URL) {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("MakiTmux-\(UUID().uuidString)", isDirectory: true)

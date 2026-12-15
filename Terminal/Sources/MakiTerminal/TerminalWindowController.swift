@@ -9,12 +9,25 @@ import QuartzCore
 /// the socket class and whether an identity was readable, never session names.
 private let tmuxRestoreLog = Logger(subsystem: "com.makidesk.terminal", category: "tmux-restore")
 
+/// The pane to recover and the existing session picked for it from the menu.
+private final class RecoveryChoice {
+    let pane: PaneID
+    let session: TmuxSession.Session
+
+    init(pane: PaneID, session: TmuxSession.Session) {
+        self.pane = pane
+        self.session = session
+    }
+}
+
 /// One terminal pane and its focus border (F1).
 final class TerminalPaneHostView: NSView {
     let paneID: PaneID
     let surfaceView: TerminalSurfaceView
     let findBar = TerminalFindBar()
     var accentColor: NSColor = .controlAccentColor
+    /// Shown only for a saved tmux pane that could not be reattached.
+    var recoveryBanner: TmuxRecoveryBanner?
     var isFocused = false {
         didSet { updateBorder() }
     }
@@ -1411,6 +1424,115 @@ final class TerminalWindowController: NSWindowController,
         }
     }
 
+    /// Adds the explicit recovery actions to a pane whose saved tmux session
+    /// could not be verified. The pane keeps its place in the layout.
+    private func installRecoveryBanner(on host: TerminalPaneHostView, pane: PaneID) {
+        let banner = TmuxRecoveryBanner()
+        banner.apply(theme: uiTheme)
+        banner.onChooseSession = { [weak self] button in
+            self?.presentRecoverySessions(for: pane, from: button)
+        }
+        banner.onClosePane = { [weak self] in
+            self?.closeRecoveryPane(pane)
+        }
+        host.addSubview(banner)
+        NSLayoutConstraint.activate([
+            banner.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 8),
+            banner.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -8),
+            banner.topAnchor.constraint(equalTo: host.topAnchor, constant: 8),
+        ])
+        host.recoveryBanner = banner
+    }
+
+    private func presentRecoverySessions(for pane: PaneID, from button: NSButton) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self, weak button] in
+            let result = TmuxSession.sessions(socketName: TmuxSession.managedSocketName)
+            DispatchQueue.main.async {
+                guard let self, let button else { return }
+                let menu = NSMenu()
+                switch result {
+                case let .success(sessions) where sessions.isEmpty:
+                    let empty = NSMenuItem(title: "No MakiDesk tmux sessions",
+                                           action: nil, keyEquivalent: "")
+                    empty.isEnabled = false
+                    menu.addItem(empty)
+                case let .success(sessions):
+                    for session in sessions {
+                        let state = session.clientCount == 0
+                            ? "detached"
+                            : "attached · \(session.clientCount) client(s)"
+                        let item = NSMenuItem(title: "\(session.name) · \(state)",
+                                              action: #selector(self.chooseRecoverySession(_:)),
+                                              keyEquivalent: "")
+                        item.target = self
+                        item.representedObject = RecoveryChoice(pane: pane, session: session)
+                        menu.addItem(item)
+                    }
+                case let .failure(error):
+                    let failed = NSMenuItem(
+                        title: "Could not list MakiDesk tmux sessions: \(error.userMessage)",
+                        action: nil, keyEquivalent: ""
+                    )
+                    failed.isEnabled = false
+                    menu.addItem(failed)
+                }
+                menu.popUp(positioning: nil,
+                           at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
+            }
+        }
+    }
+
+    @objc private func chooseRecoverySession(_ sender: NSMenuItem) {
+        guard let choice = sender.representedObject as? RecoveryChoice else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = choice.session.referenceID.map { Result<UUID?, TmuxCommandFailure>.success($0) }
+                ?? TmuxSession.sessionReferenceID(target: choice.session.name,
+                                                  socketName: TmuxSession.managedSocketName)
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                guard case let .success(referenceID?) = result else {
+                    let reason: String
+                    if case let .failure(failure) = result {
+                        reason = failure.userMessage
+                    } else {
+                        reason = "the saved session identity is missing"
+                    }
+                    self.showTmuxSessionError("Could not verify this session. \(reason).")
+                    return
+                }
+                self.replaceRecoveryPane(choice.pane, target: choice.session.name,
+                                         referenceID: referenceID)
+            }
+        }
+    }
+
+    /// Points a pane that needs recovery at a verified managed session. Only
+    /// that pane changes; the rest of the workspace layout stays as it is.
+    private func replaceRecoveryPane(_ pane: PaneID, target: String, referenceID: UUID) {
+        guard let index = workspaces.firstIndex(where: { $0.contains(pane) }),
+              let command = workspaces[index].command(for: pane),
+              TmuxSession.isSessionReselectionRequiredCommand(command) else { return }
+        workspaces[index].setCommand(TmuxSession.attachCommand(
+            target: target,
+            socketName: TmuxSession.managedSocketName,
+            referenceID: referenceID
+        ), for: pane)
+        disposePane(pane)
+        reloadSidebar()
+        if index == selected {
+            rebuildContent()
+            focusPane(pane)
+        }
+        scheduleSave()
+    }
+
+    private func closeRecoveryPane(_ pane: PaneID) {
+        guard let index = workspaces.firstIndex(where: { $0.contains(pane) }),
+              let command = workspaces[index].command(for: pane),
+              TmuxSession.isSessionReselectionRequiredCommand(command) else { return }
+        detachPaneFromWorkspace(pane)
+    }
+
     private func detachPaneFromWorkspace(_ pane: PaneID) {
         guard let index = workspaces.firstIndex(where: { $0.contains(pane) }) else { return }
         if workspaces[index].paneCount > 1 {
@@ -2381,6 +2503,7 @@ final class TerminalWindowController: NSWindowController,
         for host in paneViews.values {
             host.accentColor = uiTheme.accent
             host.findBar.apply(theme: uiTheme)
+            host.recoveryBanner?.apply(theme: uiTheme)
             host.updateBorder()
         }
         if let quakeHost {
@@ -2492,6 +2615,10 @@ final class TerminalWindowController: NSWindowController,
         let host = TerminalPaneHostView(paneID: pane, surfaceView: surface)
         host.accentColor = uiTheme.accent
         host.findBar.apply(theme: uiTheme)
+        if let command = surface.shellCommand,
+           TmuxSession.isSessionReselectionRequiredCommand(command) {
+            installRecoveryBanner(on: host, pane: pane)
+        }
         paneViews[pane] = host
         surface.attach(runtime: runtime)
         if selected < workspaces.count,
