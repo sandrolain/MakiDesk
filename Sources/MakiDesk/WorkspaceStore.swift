@@ -4471,7 +4471,8 @@ final class WorkspaceStore {
         let commandEpoch = frameCommandEpoch
 
         contentAnalysisTask?.cancel()
-        contentAnalysisTask = Task { @MainActor in
+        contentAnalysisTask = Task { @MainActor [weak self] in
+            guard let self else { return }
             let scores = await WindowCapture.scores(for: requests, maxDimension: 400)
             guard self.frameCommandEpoch == commandEpoch else { return }
             let scored = Self.byContentScore(candidates, scores: scores)
@@ -4493,8 +4494,9 @@ final class WorkspaceStore {
             self.raiseToFront(scored)
             self.contentAnalysisTask = nil
             let total = targetsForRun.count + unplaced
+            let layoutGap = self.gap
             self.applyLayout(targetsForRun, reason: "auto layout (golden spiral)",
-                             gap: self.gap) { [weak self] verdict in
+                             gap: layoutGap) { [weak self] verdict in
                 guard let self else { return }
                 guard verdict.isClean == false || unplaced > 0
                     || verdict.placed < total else { return }
@@ -4575,7 +4577,8 @@ final class WorkspaceStore {
         let commandEpoch = frameCommandEpoch
 
         contentAnalysisTask?.cancel()
-        contentAnalysisTask = Task { @MainActor in
+        contentAnalysisTask = Task { @MainActor [weak self] in
+            guard let self else { return }
             let scores = await WindowCapture.scores(for: requests, maxDimension: 400)
             guard self.frameCommandEpoch == commandEpoch else { return }
             let measure = ContentMeasure(scores: scores)
@@ -4757,7 +4760,8 @@ final class WorkspaceStore {
         let commandEpoch = frameCommandEpoch
 
         contentAnalysisTask?.cancel()
-        contentAnalysisTask = Task { @MainActor in
+        contentAnalysisTask = Task { @MainActor [weak self] in
+            guard let self else { return }
             let scores = await WindowCapture.scores(for: requests, maxDimension: 400)
             guard self.frameCommandEpoch == commandEpoch else { return }
             let measure = ContentMeasure(scores: scores)
@@ -4790,8 +4794,9 @@ final class WorkspaceStore {
                                    requested: requests.count)
             self.contentAnalysisTask = nil
             let total = targetsForRun.count + unplaced
+            let layoutGap = self.gap
             self.applyLayout(targetsForRun, reason: "content layout",
-                             gap: self.gap) { [weak self] verdict in
+                             gap: layoutGap) { [weak self] verdict in
                 guard let self else { return }
                 var text = "Content layout: \(verdict.placed) of \(total) windows"
                 if verdict.isClean == false { text += " · \(verdict.summary)" }
