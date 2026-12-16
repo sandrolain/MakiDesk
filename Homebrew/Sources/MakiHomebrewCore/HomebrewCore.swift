@@ -15,7 +15,7 @@ public enum HomebrewCLIError: Error, Equatable, LocalizedError, Sendable {
         case let .commandFailed(detail):
             return detail
         case let .timedOut(seconds):
-            return "Homebrew did not finish within \(seconds) seconds and was stopped."
+            return "Homebrew did not finish within \(seconds) seconds and was stopped. It may have stopped partway through a change: run “brew doctor” before retrying."
         }
     }
 }
@@ -23,6 +23,12 @@ public enum HomebrewCLIError: Error, Equatable, LocalizedError, Sendable {
 public struct HomebrewCLI: Sendable {
     public let executableURL: URL
     public let environment: [String: String]
+
+    /// Upper bound for commands that change installed software. Stopping
+    /// `brew upgrade` or `uninstall` part way can leave a half-written cellar
+    /// and a stale lock, so the limit is only a guard against a hung process,
+    /// not a normal end: a large cask can take many minutes.
+    public static let changeTimeout: TimeInterval = 3_600
 
     public init(executableURL: URL? = nil, environment: [String: String] = ProcessInfo.processInfo.environment) {
         let candidates = [
@@ -108,28 +114,30 @@ public struct HomebrewReader: Sendable {
         }.value
     }
 
+    private var changeTimeout: TimeInterval { HomebrewCLI.changeTimeout }
+
     public func uninstallFormula(_ name: String) async throws {
-        _ = try await cli.run(["uninstall", name], timeout: 120)
+        _ = try await cli.run(["uninstall", name], timeout: changeTimeout)
     }
 
     public func uninstallCask(_ token: String) async throws {
-        _ = try await cli.run(["uninstall", "--cask", token], timeout: 120)
+        _ = try await cli.run(["uninstall", "--cask", token], timeout: changeTimeout)
     }
 
     public func upgradeFormula(_ name: String) async throws {
-        _ = try await cli.run(["upgrade", name], timeout: 300)
+        _ = try await cli.run(["upgrade", name], timeout: changeTimeout)
     }
 
     public func upgradeCask(_ token: String) async throws {
-        _ = try await cli.run(["upgrade", "--cask", token], timeout: 300)
+        _ = try await cli.run(["upgrade", "--cask", token], timeout: changeTimeout)
     }
 
     public func cleanup() async throws {
-        _ = try await cli.run(["cleanup"], timeout: 300)
+        _ = try await cli.run(["cleanup"], timeout: changeTimeout)
     }
 
     public func autoremove() async throws {
-        _ = try await cli.run(["autoremove"], timeout: 300)
+        _ = try await cli.run(["autoremove"], timeout: changeTimeout)
     }
 
     public func bundleDump(to url: URL) async throws {

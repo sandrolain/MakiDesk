@@ -157,7 +157,7 @@ struct HomebrewRootView: View {
             summaryRow("Cask updates", "\(store.outdatedCaskCount)")
             summaryRow("Unused candidates", "\(store.candidates.count)")
             Divider()
-            Button("Create Brewfile backup") { store.backup() }
+            Button("Create Brewfile backup") { chooseBrewfileDestination().map(store.backup(to:)) }
             Spacer()
         }
         .padding()
@@ -318,7 +318,7 @@ struct HomebrewRootView: View {
             Text("Always create a Brewfile backup before removing packages.")
                 .foregroundStyle(theme.subtext)
             HStack {
-                Button("Create Brewfile backup") { store.backup() }
+                Button("Create Brewfile backup") { chooseBrewfileDestination().map(store.backup(to:)) }
                 Button("Cleanup") { showCleanupConfirmation = true }
                     .disabled(store.isActionRunning)
                 Button("Remove unused dependencies") { showAutoremoveConfirmation = true }
@@ -415,4 +415,14 @@ struct HomebrewRootView: View {
             .disabled(store.isRefreshing)
         }
     }
+}
+
+/// The save panel belongs to the view layer; the store only receives the URL.
+@MainActor
+func chooseBrewfileDestination() -> URL? {
+    let panel = NSSavePanel()
+    panel.nameFieldStringValue = "Brewfile"
+    panel.allowedContentTypes = [.text]
+    guard panel.runModal() == .OK else { return nil }
+    return panel.url
 }

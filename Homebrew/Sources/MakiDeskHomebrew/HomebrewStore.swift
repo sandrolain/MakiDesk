@@ -115,11 +115,9 @@ final class HomebrewStore {
         }
     }
 
-    func backup() {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Brewfile"
-        panel.allowedContentTypes = [.text]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+    /// Writes a Brewfile to a destination the view chose with its save panel.
+    func backup(to url: URL) {
+        guard !isActionRunning else { return }
         isActionRunning = true
         statusMessage = "Create Brewfile backup…"
         Task {
