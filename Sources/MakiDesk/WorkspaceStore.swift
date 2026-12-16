@@ -1971,7 +1971,7 @@ final class WorkspaceStore {
         // axis, with the other dimension left as it is (S03).
         if let axis = ArrowChord.axis(for: action, bindings: shortcutBindings) {
             let logical = TilingEngine.fullSpan(of: current, in: area, axis: axis)
-            applyFrame(logical.insetBy(dx: gapHalf, dy: gapHalf).integral, to: target,
+            applyFrame(TilingEngine.gapInset(logical, gap: gap), to: target,
                        reason: axis == .horizontal ? "full width" : "full height",
                        animate: false)
             return
@@ -1984,7 +1984,7 @@ final class WorkspaceStore {
             // newer key press invalidates it.
             switch outcome {
             case .frame(let logical):
-                applyFrame(logical.insetBy(dx: gapHalf, dy: gapHalf).integral, to: target,
+                applyFrame(TilingEngine.gapInset(logical, gap: gap), to: target,
                            reason: CommandRouter.label(for: action), animate: false)
             case .minimize:
                 setMinimized(true, target: target)
@@ -1996,7 +1996,7 @@ final class WorkspaceStore {
                     applyFrame(frame, to: target, reason: "moved to adjacent display",
                                animate: false)
                 } else if let fallback {
-                    applyFrame(fallback.insetBy(dx: gapHalf, dy: gapHalf).integral, to: target,
+                    applyFrame(TilingEngine.gapInset(fallback, gap: gap), to: target,
                                reason: CommandRouter.label(for: action), animate: false, retryOnMismatch: false)
                 } else {
                     setMinimized(true, target: target)
@@ -2006,7 +2006,7 @@ final class WorkspaceStore {
         }
 
         guard let logical = CommandRouter.logicalFrame(for: action, area: area, current: current) else { return }
-        applyFrame(logical.insetBy(dx: gapHalf, dy: gapHalf).integral, to: target,
+        applyFrame(TilingEngine.gapInset(logical, gap: gap), to: target,
                    reason: CommandRouter.label(for: action))
     }
 

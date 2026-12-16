@@ -263,7 +263,9 @@ final class WindowDrag {
         }
         let cursor = cursorPoint()
         let snapPoint = nativeGesture ? (nativePointerPoint ?? cursor) : cursor
-        if nativeGesture { area = area(at: snapPoint) }
+        // Follow the display under the pointer, also for a plain ⌥-drag that
+        // crosses to another monitor (the zone is clamped to `area`).
+        area = area(at: snapPoint)
         let combo = activatorHeld
         if combo, !active, Date() >= nextHitTest {
             if !begin(at: cursor) { nextHitTest = Date().addingTimeInterval(0.25) }
@@ -325,7 +327,7 @@ final class WindowDrag {
     /// Final frame shown and applied: the gap is inset once here, exactly like
     /// the keyboard path, so preview and result agree.
     private func renderFrame(_ logical: CGRect) -> CGRect {
-        logical.insetBy(dx: WorkspaceStore.shared.gap / 2, dy: WorkspaceStore.shared.gap / 2).integral
+        TilingEngine.gapInset(logical, gap: WorkspaceStore.shared.gap)
     }
 
     private func showPreview(_ axFrame: CGRect) {

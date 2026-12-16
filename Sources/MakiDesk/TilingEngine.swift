@@ -112,6 +112,19 @@ enum TilingEngine {
         CGSize(width: min(size.width, bounds.width), height: min(size.height, bounds.height))
     }
 
+    /// The frame a window takes for a logical slot, with half the gap taken off
+    /// each side. Edges are rounded inwards to whole points, so neighbours that
+    /// share an edge never overlap, even with an odd gap (`.integral` would
+    /// grow each rect outwards instead).
+    static func gapInset(_ logical: CGRect, gap: CGFloat) -> CGRect {
+        let half = gap / 2
+        let minX = (logical.minX + half).rounded(.up)
+        let minY = (logical.minY + half).rounded(.up)
+        let maxX = (logical.maxX - half).rounded(.down)
+        let maxY = (logical.maxY - half).rounded(.down)
+        return CGRect(x: minX, y: minY, width: max(0, maxX - minX), height: max(0, maxY - minY))
+    }
+
     /// The half / golden band nearest to a normalised position `t` (0 = start
     /// edge, 1 = end edge) on one axis: the edge you are closest to, and the
     /// closest of `snapFractions`. The further from an edge, the wider the band,
