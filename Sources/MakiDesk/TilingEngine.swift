@@ -204,6 +204,19 @@ enum TilingEngine {
         }
     }
 
+    /// One step from `slot` in `direction`. When a window's minimum size raises
+    /// several ladder states to the same rect, a plain step lands on a state the
+    /// window already occupies and the arrow does nothing. Such states are
+    /// skipped, so the next press moves to the first state that differs.
+    static func advancing(_ slot: LadderSlot, by direction: Int, states: [CGRect]) -> LadderSlot {
+        var next = slot.advanced(by: direction)
+        guard case .step(let from) = slot else { return next }
+        while case .step(let index) = next, states[index] == states[from] {
+            next = next.advanced(by: direction)
+        }
+        return next
+    }
+
     /// Index of the ladder state closest to `rect`.
     static func nearestIndex(to rect: CGRect, among rects: [CGRect]) -> Int {
         var best = 0

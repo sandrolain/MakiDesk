@@ -2072,7 +2072,7 @@ final class WorkspaceStore {
         let slot = TilingEngine.slot(of: current, area: area, axis: axis, states: states,
                                      minimumHeight: max(TilingEngine.minimumHeight,
                                                         minimum.height))
-        let next = slot.advanced(by: direction)
+        let next = TilingEngine.advancing(slot, by: direction, states: states)
         switch next {
         case .beforeStart:
             switch axis {
