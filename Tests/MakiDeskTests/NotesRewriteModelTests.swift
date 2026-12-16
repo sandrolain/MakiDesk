@@ -84,6 +84,10 @@ final class NotesRewriteModelTests: XCTestCase {
         for action in NotesRewriteAction.allCases {
             let instructions = NotesRewritePrompt.instructions(for: action)
             XCTAssertTrue(instructions.contains("Markdown"), action.rawValue)
+            // Proofreading returns the whole Markdown document and has no
+            // structured fields, so only the field-producing actions carry
+            // the plain-text rule.
+            guard action != .proofread else { continue }
             XCTAssertTrue(instructions.lowercased().contains("plain text"), action.rawValue)
         }
     }

@@ -523,7 +523,8 @@ final class UtilityBarWiringTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: name) }
         Settings.registerDefaults(in: defaults)
         XCTAssertTrue(Settings.bool(.utilityBarEnabled, in: defaults))
-        XCTAssertEqual(Settings.int(.utilityBarHeight, in: defaults), 46)
+        XCTAssertEqual(Settings.int(.utilityBarHeight, in: defaults),
+                       Int(UtilityBarModel.defaultHeight))
         XCTAssertEqual(Settings.string(.utilityBarLabels, in: defaults),
                        BarLabelMode.auto.rawValue)
         XCTAssertEqual(Settings.string(.utilityBarHiddenItems, in: defaults), "")

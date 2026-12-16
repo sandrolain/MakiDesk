@@ -6,7 +6,7 @@ import XCTest
 /// so switches, popups and the titlebar stay readable.
 @MainActor
 final class PaletteThemeTests: XCTestCase {
-    private let lightThemeIDs: Set<String> = ["latte", "macos-light", "solarized-light"]
+    private let lightThemeIDs: Set<String> = ["latte", "macos-light", "solarized-light", "github-light"]
 
     func testFixedLightThemesAreClassifiedFromTheirBackground() {
         for id in lightThemeIDs {

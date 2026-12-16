@@ -53,8 +53,11 @@ final class ShortcutDefinitionsTests: XCTestCase {
         let panelKeys = ShortcutDefinitions.all
             .filter { $0.section == "Panels" }
             .map { $0.display }
-        XCTAssertTrue(panelKeys.contains("⌥N"))
         XCTAssertTrue(panelKeys.contains("⌥V"))
+        // Notes is a separate helper app, so it lives under the App section.
+        let notes = ShortcutDefinitions.all.first { $0.id == "panel.notes" }
+        XCTAssertEqual(notes?.section, "App")
+        XCTAssertEqual(notes?.display, "⌃⌥N")
         let putAway = ShortcutDefinitions.all.first { $0.action == .putAwayFront }
         XCTAssertEqual(putAway?.display, "⌃⌥⌘V")
     }
@@ -84,14 +87,15 @@ final class ShortcutDefinitionsTests: XCTestCase {
         }
     }
 
-    /// `⌥` is the five panels opened all day and nothing else: the price of a
-    /// new `⌥`+letter is a character taken from the keyboard (S01).
+    /// `⌥` is the four panels opened all day and nothing else: the price of a
+    /// new `⌥`+letter is a character taken from the keyboard (S01). Notes moved
+    /// to `⌃⌥N` with its own helper app.
     func testOptionIsOnlyTheEverydayPanels() {
         let ids = ShortcutDefinitions.all
             .filter { $0.family == .panel }
             .map(\.id)
             .sorted()
-        XCTAssertEqual(ids, ["panel.clipboard", "panel.notes", "panel.search",
+        XCTAssertEqual(ids, ["panel.clipboard", "panel.search",
                              "panel.switcher", "panel.switcherBack"])
     }
 

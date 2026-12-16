@@ -29,9 +29,22 @@ final class FloatingPanelTests: XCTestCase {
                 plain.append(String(text[name]))
             }
         }
-        // NotesPanel keeps `canBecomeMain` true and carries key equivalents:
-        // it is the documented exception, not an oversight.
-        XCTAssertEqual(plain, ["FloatingPanel", "NotesPanel"])
+        XCTAssertEqual(plain, ["FloatingPanel"])
+
+        // NotesPanel is no longer an NSPanel: since the standalone Notes
+        // helper it is an NSWindow that keeps `canBecomeMain` true and carries
+        // key equivalents. That is the documented exception, not an oversight.
+        let windowPattern = try NSRegularExpression(pattern: #"class (\w+): NSWindow"#)
+        var windows: [String] = []
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            let range = NSRange(text.startIndex..<text.endIndex, in: text)
+            for match in windowPattern.matches(in: text, range: range) {
+                guard let name = Range(match.range(at: 1), in: text) else { continue }
+                windows.append(String(text[name]))
+            }
+        }
+        XCTAssertEqual(windows, ["NotesPanel"])
     }
 
     func testTheStylesSayWhatTheyMean() {

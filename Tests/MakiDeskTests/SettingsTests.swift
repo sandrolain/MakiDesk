@@ -330,6 +330,10 @@ final class SettingsTests: XCTestCase {
             .systemDiskMenuBarMode, .systemDiskFormat, .systemDiskWarningThresholdGB,
             .systemCPUAlertsEnabled, .systemCPUThresholdPercent,
             .systemCPUSustainedMinutes, .systemCPUNotifySystem,
+            .dragFromAnywhereEnabled, .dragFromAnywhereRestoresMacOSTiling,
+            .keyboardSoundsEnabled, .keyboardSoundsPack, .keyboardSoundsPreset,
+            .keyboardSoundsSource, .keyboardSoundsTrigger, .keyboardSoundsVolume,
+            .notesRewriteModel, .notesRewriteProvider,
         ]
         XCTAssertEqual(Set(SettingsDefaults.table.keys), expected)
     }
