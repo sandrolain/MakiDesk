@@ -136,12 +136,16 @@ struct ListeningPortsReader: Sendable {
             collected.store(output.fileHandleForReading.readDataToEndOfFile())
             reading.leave()
         }
+        // A child of lsof can inherit the pipe and keep it open after lsof
+        // exits, so every wait below has a bound; the reader is abandoned.
         if finished.wait(timeout: .now() + 3) == .timedOut {
             process.terminate()
-            reading.wait()
+            _ = reading.wait(timeout: .now() + 1)
             return .failure(.timedOut)
         }
-        reading.wait()
+        if reading.wait(timeout: .now() + 2) == .timedOut {
+            return .failure(.timedOut)
+        }
         let data = collected.data
         return .success(ListeningPortsParser.parse(String(decoding: data, as: UTF8.self)))
     }
