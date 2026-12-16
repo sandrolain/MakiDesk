@@ -1202,12 +1202,12 @@ final class NotesViewController: NSViewController, NSTableViewDataSource, NSTabl
     @objc private func closeOldTabs() {
         let oldTabs = store.oldTabs
         guard !oldTabs.isEmpty, let window = view.window else { return }
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = "Close \(oldTabs.count) old tabs?"
-        alert.informativeText = "The tabs will close, but their notes and drafts will remain in the Notes list."
-        alert.addButton(withTitle: "Close Old Tabs")
-        alert.addButton(withTitle: "Cancel")
+        let alert = Confirmation(
+            title: "Close \(oldTabs.count) old tabs?",
+            message: "The tabs will close, but their notes and drafts will remain in the Notes list.",
+            confirm: "Close Old Tabs",
+            cancel: "Cancel"
+        ).makeAlert()
         alert.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn, let self else { return }
             self.store.closeOldTabs()
