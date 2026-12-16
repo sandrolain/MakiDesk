@@ -95,7 +95,10 @@ turns its chord off, so no unexpected key can stretch a window.
 `⌃⌥↑`/`↓` vertically through the golden/half/full positions. Horizontal steps
 change only the width and x, vertical steps only the height and y, so a window
 can be resized inside a corner without touching its other dimension. Each press
-applies one position directly, and the focus border follows it immediately. Past the
+shows the position it would give the window in the same overlay the drag snap uses,
+and the window moves once, when every key of the chord is released. A run of presses
+walks the ladder over that overlay, so the window never passes through intermediate
+frames. The both-arrows chords are previewed the same way. Past the
 horizontal ends, another press moves the window to the nearest display in that
 direction when one is connected. Once the window reaches minimum height, another
 up/down press moves it to the nearest display above/below. If there is no display

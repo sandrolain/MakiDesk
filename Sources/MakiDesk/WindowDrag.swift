@@ -327,7 +327,7 @@ final class WindowDrag {
     /// Final frame shown and applied: the gap is inset once here, exactly like
     /// the keyboard path, so preview and result agree.
     private func renderFrame(_ logical: CGRect) -> CGRect {
-        TilingEngine.gapInset(logical, gap: WorkspaceStore.shared.gap)
+        TilingEngine.gapInset(logical, gap: CGFloat(WorkspaceStore.shared.gap))
     }
 
     private func showPreview(_ axFrame: CGRect) {
@@ -365,28 +365,6 @@ final class WindowDrag {
     }
 
     private func makePreview() -> NSPanel {
-        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
-                            backing: .buffered, defer: false)
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)))
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.ignoresMouseEvents = true
-        panel.hidesOnDeactivate = false
-        panel.contentView = NSHostingView(rootView: DragPreviewBox())
-        return panel
-    }
-}
-
-private struct DragPreviewBox: View {
-    /// The active theme's accent, so the drag preview is in-theme.
-    private var accent: Color { WorkspaceStore.shared.theme.accent }
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: 8)
-            .fill(accent.opacity(0.18))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(accent, lineWidth: 3))
-            .padding(1)
+        makeFramePreviewPanel()
     }
 }

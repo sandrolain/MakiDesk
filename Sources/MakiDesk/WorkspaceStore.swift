@@ -1959,7 +1959,18 @@ final class WorkspaceStore {
         // AX may still expose the previous frame while an earlier keyboard
         // command is queued. Continue the ladder from the latest requested
         // frame so rapid key presses do not repeat a step.
-        let tilingTarget = targetWithPendingFrame(target)
+        // A preview still up for another window is applied before this command
+        // starts its own, so a held chord never leaves a window unmoved.
+        if let previewing = keyboardPreview.session,
+           animationKey(for: previewing.target) != animationKey(for: target) {
+            commitKeyboardPreview(keyboardPreview.end())
+        }
+        // The next press continues from the preview, not from the window's
+        // current frame: the window itself moves only when the keys are released.
+        var tilingTarget = targetWithPendingFrame(target)
+        if let previewFrame = keyboardPreview.previewFrame(for: target, key: { self.animationKey(for: $0) }) {
+            tilingTarget.frame = previewFrame
+        }
         let screen = WindowController.screen(forAXFrame: tilingTarget.frame)
         let gapHalf = gap / 2
         let visible = WindowController.axVisibleFrame(for: screen)
@@ -1971,43 +1982,69 @@ final class WorkspaceStore {
         // axis, with the other dimension left as it is (S03).
         if let axis = ArrowChord.axis(for: action, bindings: shortcutBindings) {
             let logical = TilingEngine.fullSpan(of: current, in: area, axis: axis)
-            applyFrame(TilingEngine.gapInset(logical, gap: gap), to: target,
-                       reason: axis == .horizontal ? "full width" : "full height",
-                       animate: false)
+            previewKeyboardFrame(TilingEngine.gapInset(logical, gap: CGFloat(gap)), of: target,
+                                 reason: axis == .horizontal ? "full width" : "full height")
             return
         }
 
         if let outcome = ladderStep(action, area: area, current: current,
                                     minimum: targetLimits.minimum) {
-            // Arrow commands are discrete steps. Apply the final frame once and
-            // let the bounded verification decide what the app accepted; a
-            // newer key press invalidates it.
+            // Arrow commands are discrete steps: the preview is shown now and the
+            // frame is applied once, when the chord's keys are released.
             switch outcome {
             case .frame(let logical):
-                applyFrame(TilingEngine.gapInset(logical, gap: gap), to: target,
-                           reason: CommandRouter.label(for: action), animate: false)
+                previewKeyboardFrame(TilingEngine.gapInset(logical, gap: CGFloat(gap)), of: target,
+                                     reason: CommandRouter.label(for: action))
             case .minimize:
-                setMinimized(true, target: target)
+                keyboardPreview.update(target: target, pending: .minimize)
             case .screenBoundary(let direction, let fallback):
                 if let frame = frameOnAdjacentScreen(from: tilingTarget.frame, direction: direction) {
-                    // Keep the frame on one display throughout the move. An
+                    // Keep the preview on one display throughout the move. An
                     // interpolated frame straddles monitors, so the next arrow
                     // event can classify it against the wrong screen.
-                    applyFrame(frame, to: target, reason: "moved to adjacent display",
-                               animate: false)
+                    previewKeyboardFrame(frame, of: target, reason: "moved to adjacent display")
                 } else if let fallback {
-                    applyFrame(TilingEngine.gapInset(fallback, gap: gap), to: target,
-                               reason: CommandRouter.label(for: action), animate: false, retryOnMismatch: false)
+                    keyboardPreview.update(target: target, pending: .frame(
+                        TilingEngine.gapInset(fallback, gap: CGFloat(gap)),
+                        reason: CommandRouter.label(for: action), retry: false))
                 } else {
-                    setMinimized(true, target: target)
+                    keyboardPreview.update(target: target, pending: .minimize)
                 }
             }
             return
         }
 
         guard let logical = CommandRouter.logicalFrame(for: action, area: area, current: current) else { return }
-        applyFrame(TilingEngine.gapInset(logical, gap: gap), to: target,
-                   reason: CommandRouter.label(for: action))
+        previewKeyboardFrame(TilingEngine.gapInset(logical, gap: CGFloat(gap)), of: target,
+                             reason: CommandRouter.label(for: action))
+    }
+
+    /// Keyboard commands go through `KeyboardFramePreview`: the frame is shown
+    /// and applied once the chord is released.
+    private lazy var keyboardPreview: KeyboardFramePreview = {
+        let preview = KeyboardFramePreview()
+        preview.onRelease = { [weak self] in
+            guard let self else { return }
+            self.commitKeyboardPreview(self.keyboardPreview.end())
+        }
+        return preview
+    }()
+
+    private func previewKeyboardFrame(_ frame: CGRect, of target: WindowController.WindowInfo,
+                                      reason: String) {
+        keyboardPreview.update(target: target, pending: .frame(frame, reason: reason, retry: true))
+    }
+
+    /// Applies what a keyboard preview was left on.
+    private func commitKeyboardPreview(_ ended: KeyboardFramePreview.Session?) {
+        guard let ended else { return }
+        switch ended.pending {
+        case .frame(let frame, let reason, let retry):
+            applyFrame(frame, to: ended.target, reason: reason, animate: false,
+                       retryOnMismatch: retry)
+        case .minimize:
+            setMinimized(true, target: ended.target)
+        }
     }
 
     private enum LadderOutcome {

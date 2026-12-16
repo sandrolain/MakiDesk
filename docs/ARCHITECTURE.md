@@ -49,6 +49,7 @@ never draws a separate desktop or mirrors their content as a workspace.
 | `WindowPalette.swift`                                                                                           | `⌥⇥` / `⌥Space` switcher and search, preview cards, applications shelf, groups column, layout buttons.                                                                  |
 | `InstalledApplications.swift`                                                                                   | Installed `.app` inventory and pure matching for the palette shelf; own worker queue, small in-memory cache.                                                            |
 | `PaletteMath.swift`                                                                                             | Expression parser for the search field: arithmetic, percentages and the closed unit table; pure, locale-aware separators, no I/O.                                       |
+| `KeyboardFramePreview.swift`                                                                                    | Keyboard window commands: previews the ⌃⌥ arrow and chord frame and applies it on release.                                                                                     |
 | `WindowDrag.swift`, `WindowDragInputTap.swift`, `DragActivator.swift`, `MacOSTiling.swift`                    | Existing live snap preview plus opt-in ⌥ drag-from-anywhere event tap and macOS tiling detection.                                                                         |
 | `GroupStore.swift`, `WindowGroup.swift`, `GroupRenamePrompt.swift`                                              | Groups: members, names, arrangement, persistence.                                                                                                                       |
 | `WindowScene.swift`, `WorkspaceStore` (focus)                                                                   | Scene/focus state, send-away and undo.                                                                                                                                  |
@@ -186,6 +187,11 @@ images, rows, cells and links) and the title-bar control corner pass through; a
 click without movement is replayed. The tap does not run global discovery or UI
 work. It also owns the physical ⌥ state from `flagsChanged`, so preview and
 release do not depend on AppKit's view of the rewritten mouse events.
+`KeyboardFramePreview` holds the keyboard command preview. Each ⌃⌥ arrow press
+or chord moves its preview, and `WorkspaceStore` applies the final frame once the
+chord's modifiers and both arrow keys read as up (`ArrowChord.systemKeyIsDown`,
+no Input Monitoring). A preview is dropped, not applied, when another app becomes
+frontmost. The overlay is `makeFramePreviewPanel`, shared with the drag snap.
 `WindowDrag` owns the theme-matched preview and reuses `TilingEngine.dragZone`;
 `WorkspaceStore` applies the final frame after a short nonblocking handoff for
 the native mouse-up, guarded by both the command epoch and gesture generation.
