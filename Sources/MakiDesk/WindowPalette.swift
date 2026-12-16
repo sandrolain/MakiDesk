@@ -1759,18 +1759,15 @@ final class WindowPalette {
             panel.setFrame(CGRect(origin: frame.origin, size: panel.frame.size), display: true)
             return
         case .compact:
-            let width = panel.frame.width
-            let height = panel.frame.height
-            var origin = CGPoint(x: frame.midX - width / 2, y: frame.midY - height / 2)
-            let paletteFrame = CGRect(origin: origin, size: panel.frame.size)
-            let overlay = store.overlayFrame
-            if paletteFrame.intersects(overlay) {
-                origin.y = overlay.midY > frame.midY
-                    ? frame.minY + 24
-                    : frame.maxY - height - 24
-            }
+            let origin = Self.compactOrigin(screen: frame, size: panel.frame.size)
             panel.setFrameOrigin(origin)
         }
+    }
+
+    /// Where a compact palette goes on its screen: centred on the screen's
+    /// visible frame. Pure, so it can be tested.
+    static func compactOrigin(screen frame: CGRect, size: CGSize) -> CGPoint {
+        CGPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2)
     }
 
     private func selectPresentationScreen(_ location: PaletteScreenLocation) {

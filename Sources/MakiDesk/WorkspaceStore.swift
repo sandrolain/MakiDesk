@@ -1725,12 +1725,6 @@ final class WorkspaceStore {
     }
 
     /// Frame of the overlay at its configured position (for placement math).
-    var overlayFrame: CGRect {
-        let size = CGSize(width: 320 * overlayScale, height: 220 * overlayScale)
-        guard let screen = NSScreen.main else { return CGRect(origin: .zero, size: size) }
-        return CGRect(origin: miniMapPosition.origin(size: size, in: screen.visibleFrame), size: size)
-    }
-
     func completeSetup() {
         setupCompleted = true
         UserDefaults.standard.set(true, forKey: SettingsKey.setupCompleted.rawValue)

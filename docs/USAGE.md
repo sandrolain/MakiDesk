@@ -318,6 +318,9 @@ windows or without a measurement.
 | Switcher backwards | `⌥⇧⇥` |
 | Search | `⌥Space` |
 
+The compact switcher is always centred on the display it opens on. A shown mini-map
+is drawn above it where the two overlap; move the map in Settings if that gets in the way.
+
 The switcher is a grid of **live previews** of every window, with a groups
 column on the left (hide it in Settings ▸ Panels). Each card puts the preview on
 top and, underneath, the app's icon beside the window title and the app name,
