@@ -228,7 +228,7 @@ event is missed.
   submenu, a notice confirms it, and a timed presentation stops by itself at the
   deadline, so it cannot be left running by accident. A click leaves a ripple.
 - **Settings ▸ Panels ▸ Pointer** chooses the presentation style: **Ring** (an
-  accent-colour halo), **Ribbon** (a short tapered trail), **Particles** (small
+  halo in the theme accent), **Ribbon** (a short tapered trail), **Particles** (small
   sparks, brighter while moving), **Orbit** (dots circling the pointer) or
   **Spotlight** (the screen dimmed around a clear circle). It also sets size
   (24–80 pt), intensity, pulse duration, presentation length (1–30 min, or no

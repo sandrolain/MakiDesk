@@ -197,7 +197,9 @@ final class PointerEffectView: NSView {
         dimLayer.mask = spotlightMask
         root.addSublayer(dimLayer)
 
-        trailLayer.fillColor = NSColor.controlAccentColor.cgColor
+        // The fill is set by updateRibbon with the theme accent before the trail
+        // is shown; no system accent is used here.
+        trailLayer.fillColor = nil
         trailLayer.opacity = 0
         trailCoreLayer.fillColor = nil
         trailCoreLayer.strokeColor = NSColor.white.withAlphaComponent(0.6).cgColor
