@@ -106,6 +106,9 @@ identity asks again. A Developer ID-signed public release behaves best here.
   models stay resident in memory after the first use.
 - **Text on the pasteboard**, only through the clipboard-history poll, and only
   while secure input is off and the copy is not marked concealed/transient.
+  The poll is off when **Collect copied text and images** is turned off in
+  Settings; then the pasteboard is not read at all. Text is read as raw bytes and
+  dropped before decoding when it is larger than the history limit.
 - **A copied image**, through the clipboard-history poll while images are
   enabled: the original bytes and a small thumbnail stay in memory under the
   budget, and are dropped when images are turned off or the app quits. When you
@@ -175,7 +178,7 @@ All paths are under your user account:
 | Dropzones and icons | `…/MakiDesk/dropzones.json` (0600) and `…/MakiDesk/DropzoneIcons/` | Until you delete them or reset |
 | Dropzone runs | `~/Library/Caches/MakiDesk/DropzoneRuns/<run>/` | Removed when the run ends unless kept or revealed |
 | Notes and drafts | `…/MakiDesk/Note/note-<id>.txt` and `session.json` (including a SHA-256 digest of each linked external file's last known text and a macOS bookmark that locates the linked file) | Until you delete them or reset |
-| Notes helper requests | `…/MakiDesk/notes-requests/*.json`: local show/insert/add-note messages; messages from Shelf, OCR or Clipboard are removed after the helper handles them. The queue is capped at 100 requests and text at 1 MB per request. | Transient, until handled |
+| Notes helper requests | `…/MakiDesk/notes-requests/*.json`: local show/insert/add-note/delete-all messages; messages from Shelf, OCR or Clipboard are removed after the helper handles them. Any process of your user account can write to this queue, so the helper asks for confirmation before it deletes all notes. The queue is capped at 100 requests and text at 1 MB per request. | Transient, until handled |
 | Notes helper theme | `…/MakiDesk/notes-theme.json`: the selected palette id shared with the Notes app | Until the theme changes or the file is deleted |
 | Checklist items | `…/MakiDesk/checklist.json` | Until you delete them; a factory reset leaves them |
 | Utility bar buttons | `…/MakiDesk/utility-bar.json`: button ids, shown or not, optional titles and symbols | Until you delete them or reset |

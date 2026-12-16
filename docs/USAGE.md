@@ -952,7 +952,11 @@ outdated packages, and exposes explicit upgrade and uninstall actions.
   Formulae page on formulae.brew.sh.
 - **Maintenance** offers cleanup of old downloads and cached versions,
   autoremove for unused dependencies, and a **Brewfile** backup. Every
-  uninstall, cleanup and removal action requires confirmation.
+  uninstall, cleanup and removal action requires confirmation. A change to
+  installed software (upgrade, uninstall, cleanup, autoremove) is not cut short
+  by a short time limit: it may take many minutes, and the helper stops it only
+  after an hour. If it does stop, Homebrew may be part way through a change; run
+  `brew doctor` before retrying.
 - The helper never runs `sudo`, never enables Homebrew analytics or automatic
   updates, and does not collect or send the package inventory.
 
@@ -1323,6 +1327,11 @@ Build and launch it on its own with `task ble:run`.
 
 `⌥V` opens the last **texts and images** you copied. It is **in memory only** and
 disappears when MakiDesk quits.
+
+- In **Settings**, the **Clipboard history** section’s **Collect copied text and images** switch is on
+  by default. When it is off, MakiDesk does not read the pasteboard at all: no
+  timer runs, and copies made meanwhile are not recorded when you turn it back on.
+  The entries already kept stay visible until you clear them.
 
 - Up/Down, Page Up/Down and Home/End move the selection; `↩` or a click pastes
   the selected item into the app you were using. Search filters text and image
