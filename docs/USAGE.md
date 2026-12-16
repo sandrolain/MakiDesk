@@ -103,8 +103,8 @@ horizontal ends, another press moves the window to the nearest display in that
 direction when one is connected. Once the window reaches minimum height, another
 up/down press moves it to the nearest display above/below. If there is no display
 in the requested direction, the ladder keeps its previous edge behavior; past
-the bottom it minimizes the window. On the destination display the window uses
-the smallest width or height for the edge where it enters.
+the bottom it minimizes the window. On the destination display the window keeps its size and
+shrinks only where the display cannot hold it.
 
 **Drag to snap.** Hold the snap key while dragging a window (⌥ by default) and
 an overlay previews the frame the window will take. It snaps to the same
