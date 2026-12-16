@@ -98,10 +98,12 @@ struct UtilityBarView: View {
             // Timer badges and system figures are time-varying; the other
             // controls read state from their owning stores.
             if case .info = item.kind {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
+                // Disk, CPU and window counts change every few seconds at most.
+                TimelineView(.periodic(from: .now, by: 2)) { context in
                     info(item, now: context.date)
                 }
-            } else if item.id == "timer" {
+            } else if item.id == "timer", TimerController.shared.timers.isEmpty == false {
+                // The countdown needs a tick only while a timer is running.
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     control(item, labels: labels, now: context.date)
                 }
