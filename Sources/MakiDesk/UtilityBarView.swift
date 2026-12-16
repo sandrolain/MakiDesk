@@ -72,8 +72,8 @@ struct UtilityBarView: View {
         .focused($hasKeyboardFocus)
         .onKeyPress(.leftArrow) { move(-1); return .handled }
         .onKeyPress(.rightArrow) { move(1); return .handled }
-        .onKeyPress(.upArrow) { move(-1); return .handled }
-        .onKeyPress(.downArrow) { move(1); return .handled }
+        .onKeyPress(.upArrow) { moveRow(-1); return .handled }
+        .onKeyPress(.downArrow) { moveRow(1); return .handled }
         .onKeyPress(.return) { runSelected(); return .handled }
         .onKeyPress(.escape) { controller.dismiss(); return .handled }
         .accessibilityElement(children: .contain)
@@ -167,6 +167,9 @@ struct UtilityBarView: View {
                         .padding(.vertical, 0.5)
                         .background(Capsule().fill(theme.selectionSurface))
                 }
+                if item.zone == .toggle {
+                    stateMark(on: isOn(item), color: tint(for: item))
+                }
             }
             .padding(.horizontal, 9)
             .frame(minWidth: 48)
@@ -175,12 +178,7 @@ struct UtilityBarView: View {
                 RoundedRectangle(cornerRadius: MakiRadius.control)
                     .fill(background(for: item))
             )
-            .overlay {
-                if model.isKeyboardDriven, selected == item.id {
-                    RoundedRectangle(cornerRadius: MakiRadius.control)
-                        .strokeBorder(theme.accent.opacity(0.9), lineWidth: 1)
-                }
-            }
+            .overlay { keyboardRing(for: item) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -194,6 +192,7 @@ struct UtilityBarView: View {
 
     private func info(_ item: BarItem, labels: Bool, now: Date) -> some View {
         Button {
+            selected = item.id
             controller.activate(item)
         } label: {
             HStack(spacing: 5) {
@@ -217,6 +216,7 @@ struct UtilityBarView: View {
             .frame(height: controlHeight)
             .background(RoundedRectangle(cornerRadius: MakiRadius.control)
                 .fill(background(for: item)))
+            .overlay { keyboardRing(for: item) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -225,6 +225,25 @@ struct UtilityBarView: View {
         }
         .help(help(item))
         .accessibilityLabel(item.title)
+    }
+
+    @ViewBuilder
+    private func keyboardRing(for item: BarItem) -> some View {
+        if model.isKeyboardDriven, selected == item.id {
+            RoundedRectangle(cornerRadius: MakiRadius.control)
+                .strokeBorder(theme.accent.opacity(0.9), lineWidth: 1)
+        }
+    }
+
+    /// A filled dot is on and a hollow ring is off, so the state reads by
+    /// shape too, not only by the accent colour.
+    @ViewBuilder
+    private func stateMark(on: Bool, color: Color) -> some View {
+        if on {
+            Circle().fill(color).frame(width: 5, height: 5)
+        } else {
+            Circle().strokeBorder(color, lineWidth: 1).frame(width: 5, height: 5)
+        }
     }
 
     // MARK: - Item state
@@ -330,6 +349,40 @@ struct UtilityBarView: View {
             .filter { $0.id != "overflow" || plan.overflow.isEmpty == false }
             .map(\.id)
         return plan.visible + right
+    }
+
+    /// The visible controls grouped by the row they sit on, so ↑ and ↓ move
+    /// between rows the way the eye reads them.
+    private func rowIDs(labels: Bool) -> [[String]] {
+        let plan = plan(for: width, labels: labels)
+        let shown = store.barConfiguration.resolvedItems().filter { plan.visible.contains($0.id) }
+        func ids(_ categories: [BarItem.Category]) -> [String] {
+            shown.filter { item in item.category.map { categories.contains($0) } ?? false }.map(\.id)
+        }
+        let right = BarItemCatalog.right
+            .filter { $0.id != "overflow" || plan.overflow.isEmpty == false }
+            .map(\.id)
+        return [ids([.panels, .apps]) + right, ids([.tools]), ids([.quickToggles, .system])]
+            .filter { $0.isEmpty == false }
+    }
+
+    private func moveRow(_ step: Int) {
+        let rows = rowIDs(labels: model.showsLabels(at: width))
+        guard rows.isEmpty == false else { return }
+        var row = 0
+        var column = 0
+        if let selected {
+            for (index, ids) in rows.enumerated() {
+                if let position = ids.firstIndex(of: selected) {
+                    row = index
+                    column = position
+                    break
+                }
+            }
+        }
+        let next = (row + step + rows.count) % rows.count
+        let target = rows[next]
+        self.selected = target[min(column, target.count - 1)]
     }
 
     private func focusIfNeeded() {

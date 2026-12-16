@@ -105,7 +105,8 @@ struct BarItem: Identifiable, Equatable {
         case .shortcut, .launchBLE:
             base = labels ? 42 + CGFloat(title.count) * 7.0 : 42
         case .toggle:
-            base = labels ? 42 + CGFloat(title.count) * 7.0 : 42
+            // Eleven points more for the on/off mark after the icon.
+            base = (labels ? 42 + CGFloat(title.count) * 7.0 : 42) + 11
         }
         guard let badge, badge.isEmpty == false else { return base }
         // 9 pt semibold digits, 4 pt of side padding and the 5 pt gap after
