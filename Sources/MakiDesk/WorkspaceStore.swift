@@ -2004,9 +2004,9 @@ final class WorkspaceStore {
                     // event can classify it against the wrong screen.
                     previewKeyboardFrame(frame, of: target, reason: "moved to adjacent display")
                 } else if let fallback {
-                    keyboardPreview.update(target: target, pending: .frame(
-                        TilingEngine.gapInset(fallback, gap: CGFloat(gap)),
-                        reason: CommandRouter.label(for: action), retry: false))
+                    previewKeyboardFrame(TilingEngine.gapInset(fallback, gap: CGFloat(gap)),
+                                         of: target, reason: CommandRouter.label(for: action),
+                                         retry: false)
                 } else {
                     keyboardPreview.update(target: target, pending: .minimize)
                 }
@@ -2032,8 +2032,23 @@ final class WorkspaceStore {
     }()
 
     private func previewKeyboardFrame(_ frame: CGRect, of target: WindowController.WindowInfo,
-                                      reason: String) {
-        keyboardPreview.update(target: target, pending: .frame(frame, reason: reason, retry: true))
+                                      reason: String, retry: Bool = true) {
+        let visible = WindowController.axVisibleFrame(for: WindowController.screen(forAXFrame: frame))
+        // The ladder raises a state to the app's minimum, so a frame at that
+        // minimum (less the gap, which is inset from the rendered frame) means
+        // the app is the reason the window cannot be smaller.
+        let minimum = limits(for: target).minimum
+        let inset = CGFloat(gap)
+        let limited = (minimum.width > 0 && frame.width <= minimum.width - inset + 2)
+            || (minimum.height > 0 && frame.height <= minimum.height - inset + 2)
+        let info = FramePreviewInfo(
+            size: frame.size,
+            share: CGSize(width: visible.width > 0 ? frame.width / visible.width : 0,
+                          height: visible.height > 0 ? frame.height / visible.height : 0),
+            limitedByApp: limited)
+        keyboardPreview.update(target: target,
+                               pending: .frame(frame, reason: reason, retry: retry),
+                               info: info)
     }
 
     /// Applies what a keyboard preview was left on.

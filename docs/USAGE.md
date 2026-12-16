@@ -98,7 +98,9 @@ can be resized inside a corner without touching its other dimension. Each press
 shows the position it would give the window in the same overlay the drag snap uses,
 and the window moves once, when every key of the chord is released. A run of presses
 walks the ladder over that overlay, so the window never passes through intermediate
-frames. The both-arrows chords are previewed the same way. Past the
+frames. The both-arrows chords are previewed the same way. The overlay also shows
+the size in points and as a share of the screen, and notes when the app's minimum
+size is what keeps the window from going smaller. Past the
 horizontal ends, another press moves the window to the nearest display in that
 direction when one is connected. Once the window reaches minimum height, another
 up/down press moves it to the nearest display above/below. If there is no display

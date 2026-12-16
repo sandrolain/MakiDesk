@@ -14,6 +14,16 @@ import SwiftUI
 /// modifiers from `NSEvent.modifierFlags`, and the arrow keys through
 /// `ArrowChord.systemKeyIsDown`, which needs no Input Monitoring permission. A
 /// preview whose window is no longer frontmost is dropped, not applied.
+/// What the preview says about the frame it shows.
+struct FramePreviewInfo: Equatable {
+    /// The size the window will take, in points.
+    let size: CGSize
+    /// The size as a share of the screen's visible area, 0...1 per axis.
+    let share: CGSize
+    /// True when the app's minimum size is what keeps the frame this size.
+    let limitedByApp: Bool
+}
+
 @MainActor
 final class KeyboardFramePreview {
     /// What the session applies when the keys are released.
@@ -28,6 +38,7 @@ final class KeyboardFramePreview {
         /// The chord's modifiers held when its first command arrived.
         let modifiers: NSEvent.ModifierFlags
         var pending: Pending
+        var info: FramePreviewInfo?
     }
 
     private static let arrowKeys = [kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow]
@@ -49,12 +60,15 @@ final class KeyboardFramePreview {
 
     /// Shows the preview for one command. The first command starts the watch
     /// on the chord's keys; later ones move the same preview.
-    func update(target: WindowController.WindowInfo, pending: Pending) {
+    func update(target: WindowController.WindowInfo, pending: Pending,
+                info: FramePreviewInfo? = nil) {
         if session != nil {
             session?.target = target
             session?.pending = pending
+            session?.info = info
         } else {
-            session = Session(target: target, modifiers: Self.chordModifiers(), pending: pending)
+            session = Session(target: target, modifiers: Self.chordModifiers(),
+                              pending: pending, info: info)
         }
         render()
         startWatching()
@@ -114,6 +128,8 @@ final class KeyboardFramePreview {
         }
         let panel = panel ?? makeFramePreviewPanel()
         self.panel = panel
+        (panel.contentView as? NSHostingView<FramePreviewBox>)?.rootView =
+            FramePreviewBox(info: session.info)
         panel.setFrame(WindowController.flip(frame), display: true)
         if !panelVisible {
             panel.orderFrontRegardless()
@@ -146,13 +162,34 @@ func makeFramePreviewPanel() -> NSPanel {
 }
 
 private struct FramePreviewBox: View {
-    /// The active theme's accent, so the preview is in-theme.
-    private var accent: Color { WorkspaceStore.shared.theme.accent }
+    var info: FramePreviewInfo? = nil
 
     var body: some View {
         RoundedRectangle(cornerRadius: 8)
-            .fill(accent.opacity(0.18))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(accent, lineWidth: 3))
+            .fill(WorkspaceStore.shared.theme.accent.opacity(0.18))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(WorkspaceStore.shared.theme.accent, lineWidth: 3))
             .padding(1)
+            .overlay(alignment: .bottomLeading) { detail }
+    }
+
+    /// Size in points and share of the screen, plus a note when the app's
+    /// minimum size is what stops the frame. Keyboard previews only.
+    @ViewBuilder private var detail: some View {
+        if let info {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(Int(info.size.width.rounded())) × \(Int(info.size.height.rounded())) pt")
+                Text("\(Int((info.share.width * 100).rounded()))% × \(Int((info.share.height * 100).rounded()))% of screen")
+                if info.limitedByApp {
+                    Text("App minimum size reached")
+                        .foregroundStyle(WorkspaceStore.shared.theme.accent)
+                }
+            }
+            .font(.system(size: 12, weight: .medium, design: .monospaced))
+            .foregroundStyle(WorkspaceStore.shared.theme.text)
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 6)
+                .fill(WorkspaceStore.shared.theme.surface.opacity(0.92)))
+            .padding(6)
+        }
     }
 }
