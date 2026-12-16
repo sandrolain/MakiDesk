@@ -2021,6 +2021,7 @@ final class WorkspaceStore {
 
     /// Keyboard commands go through `KeyboardFramePreview`: the frame is shown
     /// and applied once the chord is released.
+    @ObservationIgnored
     private lazy var keyboardPreview: KeyboardFramePreview = {
         let preview = KeyboardFramePreview()
         preview.onRelease = { [weak self] in
