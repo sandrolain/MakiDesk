@@ -680,8 +680,9 @@ it, and leaves no room behind.
   Transparency** always gives a solid bar, and **Increase Contrast** strengthens
   its edge.
 - **From the keyboard.** `⌃⌥B` gives the bar the keyboard and draws a
-  selection; `→`/`←` (or `↑`/`↓`) move it, **Return** runs the choice, and
-  **Esc** closes and gives the keyboard back.
+  selection; `←`/`→` move along the row, `↑`/`↓` move between the rows of the
+  bar, **Return** runs the choice, and **Esc** closes and gives the keyboard
+  back.
 - **When it does not fit.** Narrow displays show icons only; the words appear on
   wide ones, or when Settings says so. Anything that does not fit moves under
   the chevron, whose menu opens just below it. Untick the buttons you never use
@@ -689,10 +690,15 @@ it, and leaves no room behind.
 - **Settings ▸ Panels ▸ Utility bar** turns the pointer reveal off, sets the
   height (156–220 pt, 176 by default), chooses whether the labels follow the
   display, are always shown or never shown, and lists every button with a tick.
-  The pin and the Settings button always stay; the chevron appears when
-  something does not fit. Buttons and symbols are larger and grow with
-  the height, so the extra space improves hit targets. With the
-  reveal off, only `⌃⌥B`, the menu and the command box open it.
+  Each button has `↑`/`↓` arrows to move it within its zone and a name field to
+  rename it; an empty name restores the original. The pin and the Settings
+  button always stay; the chevron appears when something does not fit. Buttons
+  and symbols are larger and grow with the height, so the extra space improves
+  hit targets. With the reveal off, only `⌃⌥B`, the menu and the command box
+  open it. The first time the bar appears it shows a short hint once, explaining
+  how to open it and that `⌃⌥B` toggles it. Buttons have a light resting plate,
+  and the toggles show their state with a filled dot when on and an empty dot
+  when off, so the state reads without colour.
 - **The buttons file.** Visibility and order also live in
   `~/Library/Application Support/MakiDesk/utility-bar.json`: each entry names a
   button id, says whether it is shown, and may set its own `title` and `symbol`.
