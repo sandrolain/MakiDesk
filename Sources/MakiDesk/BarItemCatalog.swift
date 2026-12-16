@@ -99,7 +99,8 @@ struct BarItem: Identifiable, Equatable {
         let base: CGFloat
         switch kind {
         case .info:
-            base = labels ? 92 : 68
+            // Always wide enough for the name under the value.
+            base = 96
         case .pin, .overflow, .customize:
             base = 40
         case .shortcut, .launchBLE:

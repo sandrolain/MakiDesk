@@ -99,7 +99,7 @@ struct UtilityBarView: View {
             // controls read state from their owning stores.
             if case .info = item.kind {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    info(item, labels: labels, now: context.date)
+                    info(item, now: context.date)
                 }
             } else if item.id == "timer" {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -190,24 +190,27 @@ struct UtilityBarView: View {
         .accessibilityValue(isOn(item) ? "on" : "")
     }
 
-    private func info(_ item: BarItem, labels: Bool, now: Date) -> some View {
+    private func info(_ item: BarItem, now: Date) -> some View {
         Button {
             selected = item.id
             controller.activate(item)
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 6) {
                 Image(systemName: item.symbol)
                     .font(.system(size: 14, weight: .regular))
                     .foregroundStyle(theme.subtext)
-                if case let .info(info) = item.kind {
-                    Text(model.value(for: info, now: now))
-                        .font(.system(size: 12, weight: .medium).monospacedDigit())
-                        .foregroundStyle(theme.text)
-                }
-                if labels {
+                VStack(alignment: .leading, spacing: 0) {
+                    if case let .info(info) = item.kind {
+                        Text(model.value(for: info, now: now))
+                            .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(theme.text)
+                            .lineLimit(1)
+                    }
+                    // The name stays even when the other labels are hidden, so
+                    // a bare "120 GB" always says what it measures.
                     Text(item.title)
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(theme.subtext.opacity(0.85))
+                        .font(.system(size: 10))
+                        .foregroundStyle(theme.subtext)
                         .lineLimit(1)
                 }
             }
