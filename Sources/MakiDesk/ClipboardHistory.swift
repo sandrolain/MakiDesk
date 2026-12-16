@@ -226,9 +226,24 @@ final class ClipboardHistory {
 
     // MARK: - Collecting
 
+    /// Whether copies are recorded at all. Off: no timer runs and nothing is
+    /// read from the pasteboard; the history already held stays visible.
+    private(set) var collects = true
+
+    /// Turns collection on or off. Turning it back on starts from the current
+    /// pasteboard, so copies made while it was off are never recorded late.
+    func setCollects(_ on: Bool) {
+        collects = on
+        if on {
+            start()
+        } else {
+            stop()
+        }
+    }
+
     /// Starts the light poll. The clipboard itself needs no permission.
     func start() {
-        guard timer == nil else { return }
+        guard collects, timer == nil else { return }
         lastChangeCount = pasteboard.changeCount
         let timer = Timer(timeInterval: 0.35, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
@@ -260,10 +275,17 @@ final class ClipboardHistory {
         metricsChangedCount += 1
 
         guard hasConcealedType() == false else { return }
-        if let text = pasteboard.string(forType: .string),
-           text.isEmpty == false, isWithinLimit(text) {
-            insert(text)
-            return
+        // Size is checked on the raw bytes first: a multi-megabyte copy is
+        // never decoded into a String on the main thread. UTF-8 needs at most
+        // four bytes per UTF-16 unit, so this bound never rejects a text that
+        // would pass isWithinLimit.
+        if let data = pasteboard.data(forType: .string),
+           data.isEmpty == false, data.count <= maximumLength * 4 {
+            let text = String(decoding: data, as: UTF8.self)
+            if isWithinLimit(text) {
+                insert(text)
+                return
+            }
         }
         guard keepsImages else { return }
         guard case let .success(payload) = ClipboardImageSource.payload(from: pasteboard) else {

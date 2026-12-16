@@ -114,7 +114,8 @@ enum SettingsDefaults {
         .notesRewriteModel: "qwen3.5:4b",
         .notesSidebarWidth: 230.0,
 
-        // Clipboard history (U3): images on, 32 MB of stored image data.
+        // Clipboard history (U3): collecting on, images on, 32 MB of stored image data.
+        .clipboardCollects: true,
         .clipboardKeepsImages: true,
         .clipboardImageBudgetMB: 32,
 

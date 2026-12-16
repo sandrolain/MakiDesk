@@ -1202,10 +1202,15 @@ struct SettingsView: View {
                     }
                 }
                 SettingsSection("Clipboard history") {
+                    Toggle("Collect copied text and images", isOn: Binding(
+                        get: { store.clipboardCollects },
+                        set: { store.updateClipboardCollects($0) }
+                    ))
                     Toggle("Keep copied images", isOn: Binding(
                         get: { store.clipboardKeepsImages },
                         set: { store.updateClipboardKeepsImages($0) }
                     ))
+                    .disabled(!store.clipboardCollects)
                     Picker("Image budget", selection: Binding(
                         get: { store.clipboardImageBudgetMB },
                         set: { store.updateClipboardImageBudgetMB($0) }
@@ -1214,8 +1219,8 @@ struct SettingsView: View {
                         Text("32 MB").tag(32)
                         Text("64 MB").tag(64)
                     }
-                    .disabled(!store.clipboardKeepsImages)
-                    caption("The history keeps text and images in memory only. An image is stored as its original bytes plus a 96 px thumbnail, and the oldest unpinned images are evicted to stay within the budget. Pinned entries survive Clear; pins are in memory too and disappear when MakiDesk quits. Nothing is written to disk.")
+                    .disabled(!store.clipboardKeepsImages || !store.clipboardCollects)
+                    caption("When collecting is off, MakiDesk does not read the pasteboard at all; the entries already kept stay until you clear them. The history keeps text and images in memory only. An image is stored as its original bytes plus a 96 px thumbnail, and the oldest unpinned images are evicted to stay within the budget. Pinned entries survive Clear; pins are in memory too and disappear when MakiDesk quits. Nothing is written to disk.")
                 }
                 SettingsSection("Text recognition") {
                     Toggle("Fast recognition (less accurate)", isOn: Binding(

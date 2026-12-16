@@ -23,7 +23,7 @@ struct MakiDeskApp: App {
         ExternalApplicationFocus.shared.start()
         WorkspaceStore.shared.start()
         WindowDrag.shared.start()
-        ClipboardHistory.shared.start()
+        ClipboardHistory.shared.setCollects(WorkspaceStore.shared.clipboardCollects)
         ClipboardHistory.shared.configure(
             keepsImages: WorkspaceStore.shared.clipboardKeepsImages,
             budgetMB: WorkspaceStore.shared.clipboardImageBudgetMB

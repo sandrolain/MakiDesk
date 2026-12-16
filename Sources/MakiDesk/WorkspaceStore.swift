@@ -140,6 +140,7 @@ final class WorkspaceStore {
     var ocrRevealHistory = Settings.value(.ocrRevealHistory,
                                           as: OCRRevealHistory.self) ?? .never
     /// Clipboard history images (U3): kept or text only, and the budget in MB.
+    var clipboardCollects = Settings.bool(.clipboardCollects)
     var clipboardKeepsImages = Settings.bool(.clipboardKeepsImages)
     var clipboardImageBudgetMB = min(max(Settings.int(.clipboardImageBudgetMB), 16), 64)
     var textRecognitionOptions: TextRecognitionOptions {
@@ -1055,6 +1056,12 @@ final class WorkspaceStore {
     func updateOCRRevealHistory(_ value: OCRRevealHistory) {
         ocrRevealHistory = value
         Settings.set(value.rawValue, for: .ocrRevealHistory)
+    }
+
+    func updateClipboardCollects(_ value: Bool) {
+        clipboardCollects = value
+        Settings.set(value, for: .clipboardCollects)
+        ClipboardHistory.shared.setCollects(value)
     }
 
     func updateClipboardKeepsImages(_ value: Bool) {

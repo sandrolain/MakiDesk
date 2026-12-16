@@ -30,6 +30,7 @@ enum SettingsKey: String, CaseIterable, Sendable {
     case checklistScreen = "checklistScreen"
     case checklistVisible = "checklistVisible"
     case checklistWidth = "checklistWidth"
+    case clipboardCollects = "clipboardCollects"
     case clipboardImageBudgetMB = "clipboardImageBudgetMB"
     case clipboardKeepsImages = "clipboardKeepsImages"
     case colorPickerFormat = "colorPickerFormat"
