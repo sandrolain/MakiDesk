@@ -247,7 +247,9 @@ final class BrowserTests: XCTestCase {
         let privateTab = store.newTab(url: URL(string: "https://private.example")!,
                                       title: "Private", select: false, isPrivate: true)
         store.selectedTabID = privateTab.id
-        store.flush()
+        // The termination fence: the test reads the file right after, so it
+        // waits for the write the same way quitting does.
+        store.flushBlocking()
 
         let payload = BrowserTabStore(fileURL: tabURL).load()
         XCTAssertEqual(payload.tabs.map(\.id), [saved.id])

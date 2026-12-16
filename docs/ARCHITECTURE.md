@@ -928,7 +928,9 @@ the in-memory download list.
 Tabs, pin state, last use, favicon colour, blocker exceptions and the address
 history are written atomically to `browser-tabs.json`, `browser-settings.json`
 and `browser-history.json` with a two-second debounce for the tab list; expired
-tabs are dropped on load. There is no browsing-history screen and no page-content
+tabs are dropped on load. The writes run on a serial background queue in the order
+they were made, so navigation never waits for the disk; quitting waits for the
+pending tab save before the process exits. There is no browsing-history screen and no page-content
 cache on disk. MakiDesk launches the helper through `BrowserLauncher`; `task
 bundle` embeds it and `task reload` kills it before rebuilding.
 

@@ -161,6 +161,9 @@ final class BrowserStore {
     }
 
     func stop() {
+        // Quitting: whatever changed in the last seconds reaches the disk
+        // before the process goes away.
+        flushBlocking()
         stopped = true
         timer?.invalidate()
         timer = nil
@@ -1324,7 +1327,10 @@ final class BrowserStore {
         history.removeAll { $0.url == url }
         history.insert(BrowserHistoryEntry(url: url, title: title, lastVisited: Date()), at: 0)
         if history.count > 200 { history.removeLast(history.count - 200) }
-        historyStore.save(history)
+        // Written off the main thread; the queue keeps the writes in order.
+        let snapshot = history
+        let store = historyStore
+        Self.persistenceQueue.async { _ = store.save(snapshot) }
     }
 
     // MARK: - Session creation
@@ -1436,7 +1442,32 @@ final class BrowserStore {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
     }
 
+    /// Serial queue for every write of the browser's JSON files. Writes stay in
+    /// the order they were made, and no navigation waits for the disk.
+    private static let persistenceQueue = DispatchQueue(
+        label: "com.makidesk.browser.persistence", qos: .utility
+    )
+
+    /// Schedules the tab save on the persistence queue.
     func flush() {
+        let (store, payload) = takeTabPayload()
+        Self.persistenceQueue.async { Self.persistTabs(payload, with: store) }
+    }
+
+    /// The termination fence: waits until the tab save has reached the disk.
+    func flushBlocking() {
+        let (store, payload) = takeTabPayload()
+        Self.persistenceQueue.sync { Self.persistTabs(payload, with: store) }
+    }
+
+    nonisolated private static func persistTabs(_ payload: BrowserTabsPayload, with store: BrowserTabStore) {
+        if store.save(payload) == false {
+            BrowserLog.store.error("browser tabs: flush failed; open tabs were not persisted")
+        }
+    }
+
+    /// Builds the tab payload on the main actor and cancels the pending save.
+    private func takeTabPayload() -> (BrowserTabStore, BrowserTabsPayload) {
         saveWorkItem?.cancel()
         saveWorkItem = nil
         let persistentTabs = tabs.filter { !privateTabIDs.contains($0.id) }
@@ -1446,9 +1477,7 @@ final class BrowserStore {
                                          selectedTabID: persistentSelection,
                                          sidebarWidth: sidebarWidth,
                                          expandedSidebarWidth: expandedSidebarWidth)
-        if tabStore.save(payload) == false {
-            BrowserLog.store.error("browser tabs: flush failed; open tabs were not persisted")
-        }
+        return (tabStore, payload)
     }
 }
 
