@@ -961,6 +961,23 @@ final class WorkspaceStore {
         updateBarConfiguration(configuration)
     }
 
+    /// Moves one button up or down inside its zone.
+    func moveBarItem(_ id: String, by step: Int) {
+        guard barConfigurationState.isWritable else { return }
+        var configuration = barConfiguration
+        configuration.move(id, by: step)
+        updateBarConfiguration(configuration)
+    }
+
+    /// Renames one button; an empty name restores the catalog's.
+    func updateBarItemTitle(_ id: String, _ title: String) {
+        guard BarItemCatalog.hideable.contains(where: { $0.id == id }) else { return }
+        guard barConfigurationState.isWritable else { return }
+        var configuration = barConfiguration
+        configuration.setTitle(title, for: id)
+        updateBarConfiguration(configuration)
+    }
+
     /// Replaces the whole configuration, for the factory reset and for
     /// "Show all".
     func updateBarConfiguration(_ configuration: BarConfiguration) {

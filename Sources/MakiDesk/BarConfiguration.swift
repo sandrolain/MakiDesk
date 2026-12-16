@@ -122,6 +122,35 @@ struct BarConfiguration: Codable, Equatable, Sendable {
         }
     }
 
+    /// Moves a button one step up or down inside its zone. The file keeps the
+    /// whole order, so the current order is written out before the move.
+    mutating func move(_ id: String, by step: Int, catalog: [BarItem] = BarItemCatalog.planned) {
+        let ordered = resolvedItems(catalog, includingHidden: true)
+        let ids = ordered.map(\.id)
+        guard let index = ids.firstIndex(of: id),
+              let zone = ordered.first(where: { $0.id == id })?.zone else { return }
+        var target = index + step
+        while ids.indices.contains(target), ordered[target].zone != zone {
+            target += step
+        }
+        guard ids.indices.contains(target) else { return }
+        var reordered = ids
+        reordered.swapAt(index, target)
+        let existing = items
+        items = reordered.map { newID in existing.first { $0.id == newID } ?? Item(id: newID) }
+    }
+
+    /// Sets a button's own name. An empty name restores the catalog's.
+    mutating func setTitle(_ title: String, for id: String) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let value: String? = trimmed.isEmpty ? nil : trimmed
+        if let index = items.firstIndex(where: { $0.id == id }) {
+            items[index].title = value
+        } else if let value {
+            items.append(Item(id: id, title: value))
+        }
+    }
+
     private static func rank(of zone: BarItem.Zone?) -> Int {
         switch zone {
         case .utility?: return 0

@@ -225,4 +225,29 @@ final class BarConfigurationStoreTests: XCTestCase {
         let read = try XCTUnwrap(store.modificationDate())
         XCTAssertEqual(read.timeIntervalSince1970, date.timeIntervalSince1970, accuracy: 1)
     }
+
+    func testMoveSwapsWithinItsZoneOnly() {
+        var configuration = BarConfiguration.defaults
+        configuration.move("notes", by: -1)
+        XCTAssertEqual(configuration.resolvedItems().first?.id, "notes")
+        configuration.move("notes", by: 1)
+        XCTAssertEqual(Array(configuration.resolvedItems().prefix(2)).map(\.id),
+                       ["clipboard", "notes"])
+        // The last utility button has no neighbour in its zone to swap with.
+        let before = configuration.resolvedItems().map(\.id)
+        configuration.move("ble", by: 1)
+        XCTAssertEqual(configuration.resolvedItems().map(\.id), before)
+    }
+
+    func testRenameKeepsVisibilityAndAnEmptyNameRestoresTheCatalog() {
+        var configuration = BarConfiguration.defaults
+        configuration.setVisible(false, for: "notes")
+        configuration.setTitle("  Memo  ", for: "notes")
+        XCTAssertEqual(configuration.resolvedItems(includingHidden: true)
+            .first { $0.id == "notes" }?.title, "Memo")
+        XCTAssertFalse(configuration.isVisible("notes"))
+        configuration.setTitle("   ", for: "notes")
+        XCTAssertEqual(configuration.resolvedItems(includingHidden: true)
+            .first { $0.id == "notes" }?.title, "Notes")
+    }
 }

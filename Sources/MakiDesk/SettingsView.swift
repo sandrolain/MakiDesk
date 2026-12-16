@@ -1398,11 +1398,32 @@ struct SettingsView: View {
                                                   alignment: .leading)],
                               alignment: .leading, spacing: 4) {
                         ForEach(store.barConfiguration.resolvedItems(includingHidden: true)) { item in
-                            Toggle(item.title, isOn: Binding(
-                                get: { store.barConfiguration.isVisible(item.id) },
-                                set: { store.updateBarItemVisibility(item.id, shown: $0) }
-                            ))
-                            .toggleStyle(.checkbox)
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: 4) {
+                                    Toggle(item.title, isOn: Binding(
+                                        get: { store.barConfiguration.isVisible(item.id) },
+                                        set: { store.updateBarItemVisibility(item.id, shown: $0) }
+                                    ))
+                                    .toggleStyle(.checkbox)
+                                    Spacer(minLength: 4)
+                                    Button { store.moveBarItem(item.id, by: -1) } label: {
+                                        Image(systemName: "chevron.up")
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .help("Move up within its zone")
+                                    Button { store.moveBarItem(item.id, by: 1) } label: {
+                                        Image(systemName: "chevron.down")
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .help("Move down within its zone")
+                                }
+                                TextField(BarItemCatalog.item(id: item.id)?.title ?? item.id, text: Binding(
+                                    get: { store.barConfiguration.items.first { $0.id == item.id }?.title ?? "" },
+                                    set: { store.updateBarItemTitle(item.id, $0) }
+                                ))
+                                .textFieldStyle(.roundedBorder)
+                                .controlSize(.small)
+                            }
                         }
                     }
                     .disabled(!store.utilityBarEnabled || store.barConfigurationState.isWritable == false)
@@ -1425,7 +1446,7 @@ struct SettingsView: View {
                             .font(.caption)
                             .foregroundStyle(theme.subtext)
                     }
-                    caption("Untick the buttons you never use: with fewer of them everything fits and the chevron disappears. The pin and the Settings button are always there, and the chevron appears when something does not fit. The Timer button carries the nearest running countdown as a badge. The bar groups controls into Panels, Apps, Capture & tools, Quick toggles and System. Quick toggles include focus border, focus dim, mini map, pointer effects, click ripple and keyboard sounds; turning keyboard sounds on may ask for Input Monitoring. Visibility and order also live in ~/Library/Application Support/MakiDesk/utility-bar.json, which you can edit by hand: each entry names an id, shown or not, and may override its title and symbol. Order applies inside each zone; unknown ids are ignored and a new button appears on its own. Changes are read when the bar next appears, and a file from a newer version is left untouched.")
+                    caption("Untick the buttons you never use: with fewer of them everything fits and the chevron disappears. The pin and the Settings button are always there, and the chevron appears when something does not fit. The Timer button carries the nearest running countdown as a badge. The bar groups controls into Panels, Apps, Capture & tools, Quick toggles and System. Quick toggles include focus border, focus dim, mini map, pointer effects, click ripple and keyboard sounds; turning keyboard sounds on may ask for Input Monitoring. Visibility and order also live in ~/Library/Application Support/MakiDesk/utility-bar.json, which you can edit by hand: each entry names an id, shown or not, and may override its title and symbol. Order applies inside each zone; unknown ids are ignored and a new button appears on its own. Use the arrows to move a button within its zone and type a name to rename it; an empty name restores the default. Changes are read when the bar next appears, and a file from a newer version is left untouched.")
                 }
             }
         }
