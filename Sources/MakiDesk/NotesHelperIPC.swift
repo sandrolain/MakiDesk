@@ -286,6 +286,9 @@ final class NotesHelperRequestService {
         case .addNote:
             if let text = request.text { NotesController.shared.addNote(text: text) }
         case .deleteAllNotes:
+            // The request queue is writable by any process of this user, so
+            // the helper asks before it deletes anything.
+            guard Confirmation.deleteAllNotes.ask() else { return }
             NotesController.shared.deleteAllNotes()
         }
     }

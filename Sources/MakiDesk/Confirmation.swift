@@ -54,6 +54,17 @@ struct Confirmation: Equatable {
 }
 
 extension Confirmation {
+    /// Every note in the Notes helper. Asked for by the helper itself, so a
+    /// delete request that arrives through the shared request queue cannot
+    /// empty the notes without the user seeing it.
+    static let deleteAllNotes = Confirmation(
+        title: "Delete all notes?",
+        message: "Every note in MakiDesk Notes will be deleted. This cannot be undone.",
+        confirm: "Delete All",
+        cancel: "Cancel",
+        style: .critical
+    )
+
     /// A dropzone whose command may overwrite the file it names.
     static func dropzoneOverwrite(zone: String, path: String) -> Confirmation {
         Confirmation(
