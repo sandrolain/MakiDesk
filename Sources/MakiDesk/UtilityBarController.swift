@@ -238,6 +238,20 @@ final class UtilityBarController {
         position(panel, on: screen)
         if panel.isVisible == false { panel.orderFrontRegardless() }
         isVisible = true
+        showFirstRunHintOnce()
+    }
+
+    /// The bar is found by the pointer, not by a menu, so the first time it
+    /// appears it says how to open it. Shown once.
+    private func showFirstRunHintOnce() {
+        let key = "utilityBarHintShown"
+        guard UserDefaults.standard.bool(forKey: key) == false else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        HUDController.shared.show(HUDMessage(
+            title: "Utility bar",
+            symbol: "rectangle.topthird.inset.filled",
+            detail: "Rest the pointer on the menu bar to open it. ⌃⌥B opens it from the keyboard."
+        ))
     }
 
     private func position(_ panel: NSWindow?, on screen: NSScreen) {

@@ -282,7 +282,9 @@ struct UtilityBarView: View {
         if hovered == item.id || (model.isKeyboardDriven && selected == item.id) {
             return theme.selectionSurface
         }
-        return .clear
+        // A faint plate at rest, so the strip reads as a row of controls
+        // rather than loose icons.
+        return theme.border.opacity(0.12)
     }
 
     private func badge(for item: BarItem, overflowCount: Int = 0,
