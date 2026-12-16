@@ -2326,7 +2326,7 @@ struct PaletteView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 4)
             .background(RoundedRectangle(cornerRadius: MakiRadius.control).fill(model.theme.surface))
-            .foregroundStyle(title == "Confirm" ? Color.red : model.theme.text)
+            .foregroundStyle(title == "Confirm" ? model.theme.danger : model.theme.text)
         }
         .buttonStyle(.plain)
     }

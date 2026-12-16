@@ -32,6 +32,14 @@ struct PaletteTheme: Identifiable, Equatable {
     /// shift the accent allows and rely on the accent border for the rest.
     let selectionSurface: Color
 
+    /// Error and destructive text, readable on `surface` in this theme. Derived
+    /// from the surface brightness, so it is a red for dark palettes and a deeper
+    /// red for light ones; the System theme uses the dynamic system red.
+    let danger: Color
+
+    /// Caution text (a disk nearly full, a shortcut that could not register).
+    let warning: Color
+
     init(id: String, name: String, background: Color, surface: Color,
          surfaceSelected: Color, text: Color, subtext: Color, accent: Color,
          border: Color) {
@@ -51,6 +59,25 @@ struct PaletteTheme: Identifiable, Equatable {
             ? surfaceSelected
             : Self.selected(surface: surfaceSelected, accent: accent,
                             text: text)
+        self.danger = id == "system"
+            ? Color(nsColor: .systemRed)
+            : Self.status(surface: surface, light: (0.78, 0.10, 0.12),
+                          dark: (1.0, 0.42, 0.40))
+        self.warning = id == "system"
+            ? Color(nsColor: .systemOrange)
+            : Self.status(surface: surface, light: (0.70, 0.40, 0.00),
+                          dark: (1.0, 0.72, 0.30))
+    }
+
+    /// Picks the variant of a status colour that reads on `surface`.
+    private static func status(surface: Color, light: RGB, dark: RGB) -> Color {
+        guard let base = NSColor(surface).usingColorSpace(.sRGB) else {
+            return Color(red: dark.red, green: dark.green, blue: dark.blue)
+        }
+        let brightness = relativeLuminance((base.redComponent, base.greenComponent,
+                                            base.blueComponent))
+        let pick = brightness > 0.4 ? light : dark
+        return Color(red: pick.red, green: pick.green, blue: pick.blue)
     }
 
     /// The blend happens once per theme, not once per card.

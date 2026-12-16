@@ -698,7 +698,7 @@ private struct TimerInputView: View {
                 .accessibilityLabel("Timer label, optional")
             Text(model.error ?? TimerInputModel.hint)
                 .font(MakiType.meta)
-                .foregroundStyle(model.error == nil ? theme.subtext : Color.red)
+                .foregroundStyle(model.error == nil ? theme.subtext : theme.danger)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
