@@ -1025,8 +1025,15 @@ window and the whole screen — and from an image the caller already has (shelf,
 screenshot library) or copied on the clipboard (`ClipboardImageSource`, decoded
 off the main actor and downscaled before Vision). One pipeline: take or receive
 a picture, recognize once, deliver once, with the generation checked at
-publication. `TextRecognitionController.windowUnderPointer` is the pure rule for
-the window source and is tested without a desktop.
+publication. `TextRecognizer` prepares images inside its actor: it enlarges a
+long side under 800 px by up to 3× and caps either direction at 4096 px. Vision
+observations are grouped greedily into rows using their vertical centers and
+median box heights, ordered top to bottom and then left to right, joined with
+spaces within a row, and separated by a blank line when the vertical gap is
+over 1.5× typical line height. Same-baseline columns therefore read across a
+row. Candidates below 0.3 confidence are omitted when other blocks exist; a
+sole candidate is retained. `TextRecognitionController.windowUnderPointer` is
+the pure rule for the window source and is tested without a desktop.
 
 `HUDController` keeps what is on screen in two lanes (`HUDStack`): sticky
 notices the user must dismiss, and transients that expire. The budgets are

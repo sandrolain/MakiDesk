@@ -78,11 +78,13 @@ enum TextRecognitionSource: String, CaseIterable, Identifiable, Sendable {
 @MainActor
 final class TextRecognitionController {
     enum Feedback: Equatable {
-        case copied(TextRecognitionResult, TextRecognitionOutput)
+        case copied(TextRecognitionResult, TextRecognitionOutput, historySkipped: Bool = false)
         case noText
         case cancelled
         case permissionDenied
+        case displayUnavailable
         case busy
+        case detectorUnavailable(String)
         case failed(String)
     }
 
@@ -94,6 +96,7 @@ final class TextRecognitionController {
     typealias FeedbackHandler = @MainActor (Feedback) -> Void
     typealias PIDProvider = @MainActor () -> pid_t?
     typealias HistoryPresenter = @MainActor () -> Void
+    typealias CopiedImageDecoder = @Sendable (ClipboardImageSource.Payload) async -> ClipboardImageSource.Decoded?
 
     static let shared = TextRecognitionController()
 
@@ -106,12 +109,15 @@ final class TextRecognitionController {
     private let frontmostPID: PIDProvider
     private let secureInput: () -> Bool
     private let showHistory: HistoryPresenter
+    private let decodeCopiedImage: CopiedImageDecoder
     private let feedback: FeedbackHandler
 
     /// Bumped on every accepted request; a completion whose generation no
     /// longer matches is discarded instead of overwriting a newer result.
     private var generation: UInt64 = 0
     private var task: Task<Void, Never>?
+    private var decodeTask: Task<Void, Never>?
+    private var decodeGeneration: UInt64 = 0
     private var isSelecting = false
 
     init(recognizer: TextRecognizing = TextRecognizer(),
@@ -125,6 +131,11 @@ final class TextRecognitionController {
          },
          secureInput: @escaping () -> Bool = { IsSecureEventInputEnabled() },
          showHistory: @escaping HistoryPresenter = { ClipboardController.shared.show() },
+         decodeCopiedImage: @escaping CopiedImageDecoder = { payload in
+             await Task.detached(priority: .userInitiated) {
+                 ClipboardImageSource.decode(payload)
+             }.value
+         },
          feedback: @escaping FeedbackHandler = { TextRecognitionController.present($0) }) {
         self.recognizer = recognizer
         self.pasteboard = pasteboard
@@ -135,6 +146,7 @@ final class TextRecognitionController {
         self.frontmostPID = frontmostPID
         self.secureInput = secureInput
         self.showHistory = showHistory
+        self.decodeCopiedImage = decodeCopiedImage
         self.feedback = feedback
     }
 
@@ -196,6 +208,11 @@ final class TextRecognitionController {
         }
     }
 
+    /// Injectable entry point for callers that already own a clipboard image payload.
+    func recognizeCopiedImage(payload: ClipboardImageSource.Payload) {
+        decodeAndRecognize(payload)
+    }
+
     /// Decoding a pasted photo is CPU work: it happens off the main actor, and
     /// the existing pipeline takes over once the picture exists.
     private func decodeAndRecognize(_ payload: ClipboardImageSource.Payload) {
@@ -203,11 +220,18 @@ final class TextRecognitionController {
             feedback(.busy)
             return
         }
-        Task { [weak self] in
-            let decoded = await Task.detached(priority: .userInitiated) {
-                ClipboardImageSource.decode(payload)
-            }.value
-            guard let self else { return }
+        decodeGeneration &+= 1
+        let decodeGeneration = self.decodeGeneration
+        decodeTask?.cancel()
+        decodeTask = Task { [weak self] in
+            // Let same-turn clipboard requests coalesce before starting CPU work.
+            await Task.yield()
+            guard let self, self.decodeGeneration == decodeGeneration,
+                  Task.isCancelled == false else { return }
+            let decoded = await self.decodeCopiedImage(payload)
+            guard self.decodeGeneration == decodeGeneration,
+                  Task.isCancelled == false else { return }
+            self.decodeTask = nil
             guard let decoded else {
                 HUDController.shared.show(HUDMessage.noImageOnClipboard)
                 return
@@ -234,6 +258,7 @@ final class TextRecognitionController {
             feedback(.busy)
             return
         }
+        invalidateCopiedImageDecode()
         // The selector captures the display: a notice still on screen would be
         // part of the loupe and possibly of the recognized area.
         HUDController.shared.hide()
@@ -285,8 +310,17 @@ final class TextRecognitionController {
                 self.publish(.busy, generation: generation)
             } catch ScreenRegionError.permissionDenied {
                 self.publish(.permissionDenied, generation: generation)
-            } catch TextRecognitionError.noText {
-                self.publish(.noText, generation: generation)
+            } catch ScreenRegionError.displayUnavailable {
+                self.publish(.displayUnavailable, generation: generation)
+            } catch let error as TextRecognitionError {
+                switch error {
+                case .noText:
+                    self.publish(.noText, generation: generation)
+                case let .detectorUnavailable(message):
+                    self.publish(.detectorUnavailable(message), generation: generation)
+                default:
+                    self.publish(.failed(error.localizedDescription), generation: generation)
+                }
             } catch {
                 self.publish(.failed(error.localizedDescription), generation: generation)
             }
@@ -300,6 +334,8 @@ final class TextRecognitionController {
                          reveal: OCRRevealHistory,
                          generation: UInt64,
                          foregroundPID: pid_t?) {
+        let concealed = output == .pasteboard ? false : secureInput()
+        var historySkipped = false
         switch output {
         case .pasteboard:
             guard copy(result.text) else {
@@ -309,20 +345,25 @@ final class TextRecognitionController {
             // The poll must not add a second entry for our own copy.
             history.markPasteboardSeen()
         case .pasteboardAndHistory:
-            guard copy(result.text) else {
+            guard copy(result.text, concealed: concealed) else {
                 feedback(.failed("The text could not be copied."))
                 return
             }
-            history.insert(result.text)
+            if concealed {
+                historySkipped = true
+            } else {
+                history.insert(result.text)
+            }
             history.markPasteboardSeen()
         case .historyOnly:
-            // An explicit OCR request wins over the poll's secure-input guard:
-            // the user asked for this text. The history panel still refuses to
-            // open while secure input is active.
-            history.insert(result.text)
+            if concealed {
+                historySkipped = true
+            } else {
+                history.insert(result.text)
+            }
         }
-        feedback(.copied(result, output))
-        if reveal.shouldReveal(for: output),
+        feedback(.copied(result, output, historySkipped: historySkipped))
+        if !historySkipped, reveal.shouldReveal(for: output),
            self.generation == generation,
            frontmostPID() == foregroundPID {
             showHistory()
@@ -372,7 +413,7 @@ final class TextRecognitionController {
                 target = (entry.pid, entry.frame)
             }
             guard let image = await WindowCapture.captureWindow(pid: target.pid, near: target.frame,
-                                                                maxDimension: 3000),
+                                                                maxDimension: CGFloat(TextRecognitionImage.maximumDimension)),
                   let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
                 throw TextRecognitionError.captureFailed
             }
@@ -425,8 +466,8 @@ final class TextRecognitionController {
     /// Secure input means a password field has the keyboard, so the text read
     /// from the screen may be a secret: the pasteboard entry is marked
     /// concealed and clipboard managers that honour the convention skip it.
-    private func copy(_ text: String) -> Bool {
-        let concealed = secureInput()
+    private func copy(_ text: String, concealed: Bool? = nil) -> Bool {
+        let concealed = concealed ?? secureInput()
         pasteboard.clearContents()
         guard pasteboard.setString(text, forType: .string) else { return false }
         if concealed {
@@ -445,10 +486,11 @@ final class TextRecognitionController {
 
     private static func present(_ feedback: Feedback) {
         switch feedback {
-        case let .copied(result, output):
+        case let .copied(result, output, historySkipped):
             let size = result.characterCount == 1
                 ? "1 character" : "\(result.characterCount) characters"
-            let message = HUDMessage.textCopied(size: size, preview: result.preview, to: output)
+            let message = HUDMessage.textCopied(size: size, preview: result.preview, to: output,
+                                                historySkipped: historySkipped)
             // The text is in the clipboard (or the history); these are the two
             // places it is usually wanted next, plus a copy for the case where
             // it was not copied at all (T41).
@@ -456,11 +498,19 @@ final class TextRecognitionController {
                 HUDAction(title: "New Note") { NotesHelperLauncher.shared.addNote(text: result.text) },
                 HUDAction(title: "Send to Shelf") { ShelfController.shared.add(text: result.text) }
             ]
+            if historySkipped {
+                actions.append(HUDAction(title: "Save to History") {
+                    ClipboardHistory.shared.insert(result.text)
+                })
+            }
             if output == .historyOnly {
                 actions.append(HUDAction(title: "Copy") {
                     let pasteboard = NSPasteboard.general
                     pasteboard.clearContents()
                     pasteboard.setString(result.text, forType: .string)
+                    if historySkipped {
+                        pasteboard.setData(Data(), forType: ClipboardHistory.concealedMarker)
+                    }
                 })
             }
             HUDController.shared.show(message, actions: actions)
@@ -473,18 +523,26 @@ final class TextRecognitionController {
         case .permissionDenied:
             HUDController.shared.show(HUDMessage.screenRecordingRequired)
             WorkspaceStore.shared.status = HUDMessage.screenRecordingRequired.title
+        case .displayUnavailable:
+            HUDController.shared.show(HUDMessage.noDisplayToCapture)
         case .busy:
             HUDController.shared.show(HUDMessage.selectionAlreadyOpen)
         case let .failed(message):
-            // The detector itself can fail to load (Vision/E5RT): the notice says
-            // so and keeps the reason underneath instead of showing a code (T41).
             let short = message.count > 160 ? String(message.prefix(160)) + "…" : message
-            let isModelFailure = short.localizedCaseInsensitiveContains("initialize")
-                || short.localizedCaseInsensitiveContains("detector")
-                || short.localizedCaseInsensitiveContains("E5RT")
             HUDController.shared.show(HUDMessage.textFailed(reason: short,
-                                                           detectorCouldNotStart: isModelFailure))
+                                                           detectorCouldNotStart: false))
+            WorkspaceStore.shared.status = "Text recognition failed"
+        case let .detectorUnavailable(message):
+            let short = message.count > 160 ? String(message.prefix(160)) + "…" : message
+            HUDController.shared.show(HUDMessage.textFailed(reason: short,
+                                                           detectorCouldNotStart: true))
             WorkspaceStore.shared.status = "Text recognition failed"
         }
+    }
+
+    private func invalidateCopiedImageDecode() {
+        decodeGeneration &+= 1
+        decodeTask?.cancel()
+        decodeTask = nil
     }
 }

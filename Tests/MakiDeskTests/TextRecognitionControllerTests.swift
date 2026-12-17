@@ -48,6 +48,55 @@ final class TextRecognitionControllerTests: XCTestCase {
         XCTAssertTrue(pasteboard.types?.contains(ClipboardHistory.concealedMarker) == true)
     }
 
+    func testSecureInputSkipsHistoryForPasteboardAndHistoryOutput() async {
+        let result = TextRecognitionResult(text: "s3cret", durationMilliseconds: 5, scaled: false)
+        let controller = makeController(recognizer: StubRecognizer(outcome: .success(result)),
+                                        secureInput: { true })
+
+        controller.recognizeArea(output: .pasteboardAndHistory)
+        await waitUntil { self.feedback.values.isEmpty == false }
+
+        XCTAssertEqual(pasteboard.string(forType: .string), "s3cret")
+        XCTAssertTrue(pasteboard.types?.contains(ClipboardHistory.concealedMarker) == true)
+        XCTAssertTrue(history.entries.isEmpty)
+    }
+
+    func testSecureInputHistoryOnlyLeavesPasteboardAndHistoryEmpty() async {
+        let result = TextRecognitionResult(text: "s3cret", durationMilliseconds: 5, scaled: false)
+        let before = pasteboard.changeCount
+        let controller = makeController(recognizer: StubRecognizer(outcome: .success(result)),
+                                        secureInput: { true })
+
+        controller.recognizeArea(output: .historyOnly)
+        await waitUntil { self.feedback.values.isEmpty == false }
+
+        XCTAssertEqual(pasteboard.changeCount, before)
+        XCTAssertNil(pasteboard.string(forType: .string))
+        XCTAssertTrue(history.entries.isEmpty)
+    }
+
+    func testSecureInputFalseStillAddsToHistory() async {
+        let result = TextRecognitionResult(text: "ordinary", durationMilliseconds: 5, scaled: false)
+        let controller = makeController(recognizer: StubRecognizer(outcome: .success(result)),
+                                        secureInput: { false })
+
+        controller.recognizeArea(output: .pasteboardAndHistory)
+        await waitUntil { self.feedback.values.isEmpty == false }
+
+        XCTAssertEqual(history.entries.map(\.text), ["ordinary"])
+    }
+
+    func testSecureInputFeedbackReportsSkippedHistory() async {
+        let result = TextRecognitionResult(text: "s3cret", durationMilliseconds: 5, scaled: false)
+        let controller = makeController(recognizer: StubRecognizer(outcome: .success(result)),
+                                        secureInput: { true })
+
+        controller.recognizeArea(output: .pasteboardAndHistory)
+        await waitUntil { self.feedback.values.isEmpty == false }
+
+        XCTAssertEqual(feedback.values, [.copied(result, .pasteboardAndHistory, historySkipped: true)])
+    }
+
     func testOrdinaryTextIsNotMarkedConcealed() async {
         let result = TextRecognitionResult(text: "plain", durationMilliseconds: 5, scaled: false)
         let controller = makeController(recognizer: StubRecognizer(outcome: .success(result)))
@@ -68,6 +117,17 @@ final class TextRecognitionControllerTests: XCTestCase {
 
         XCTAssertEqual(feedback.values, [.noText])
         XCTAssertNil(pasteboard.string(forType: .string))
+    }
+
+    func testUnavailableDetectorRemainsTypedInControllerFeedback() async {
+        let controller = makeController(
+            recognizer: StubRecognizer(outcome: .failure(.detectorUnavailable("Vision failed")))
+        )
+
+        controller.recognizeArea()
+        await waitUntil { self.feedback.values.isEmpty == false }
+
+        XCTAssertEqual(feedback.values, [.detectorUnavailable("Vision failed")])
     }
 
     func testCancelledSelectionStaysQuietAndCopiesNothing() async {
@@ -289,6 +349,30 @@ final class TextRecognitionControllerTests: XCTestCase {
         XCTAssertEqual(feedback.values, [.copied(result, .pasteboard)])
     }
 
+    func testConcurrentCopiedImageRequestsCoalesceToTheNewestDecode() async {
+        let decoder = DecodeCounter()
+        let image = Self.selection().image!
+        let result = TextRecognitionResult(text: "latest image", durationMilliseconds: 2,
+                                          scaled: false)
+        let controller = makeController(
+            recognizer: StubRecognizer(outcome: .success(result)),
+            decodeCopiedImage: { _ in
+                await decoder.record()
+                return ClipboardImageSource.Decoded(image: image)
+            }
+        )
+        let first = ClipboardImageSource.Payload(data: Data([1]), type: .png)
+        let latest = ClipboardImageSource.Payload(data: Data([2]), type: .png)
+
+        controller.recognizeCopiedImage(payload: first)
+        controller.recognizeCopiedImage(payload: latest)
+        await waitUntil { self.feedback.values.isEmpty == false }
+
+        let decodeCount = await decoder.count
+        XCTAssertEqual(decodeCount, 1)
+        XCTAssertEqual(feedback.values, [.copied(result, .pasteboardAndHistory)])
+    }
+
     func testACaptureWithNoWindowReportsIt() async {
         let controller = makeController(
             recognizer: StubRecognizer(outcome: .success(
@@ -340,7 +424,12 @@ final class TextRecognitionControllerTests: XCTestCase {
         progress: @escaping TextRecognitionController.ProgressHandler = { _ in },
         frontmostPID: @escaping TextRecognitionController.PIDProvider = { 42 },
         secureInput: @escaping () -> Bool = { false },
-        showHistory: @escaping TextRecognitionController.HistoryPresenter = {}
+        showHistory: @escaping TextRecognitionController.HistoryPresenter = {},
+        decodeCopiedImage: @escaping TextRecognitionController.CopiedImageDecoder = { payload in
+            await Task.detached(priority: .userInitiated) {
+                ClipboardImageSource.decode(payload)
+            }.value
+        }
     ) -> TextRecognitionController {
         TextRecognitionController(
             recognizer: recognizer,
@@ -352,6 +441,7 @@ final class TextRecognitionControllerTests: XCTestCase {
             frontmostPID: frontmostPID,
             secureInput: secureInput,
             showHistory: showHistory,
+            decodeCopiedImage: decodeCopiedImage,
             feedback: { [weak self] in self?.feedback.record($0) }
         )
     }
@@ -389,6 +479,12 @@ private final class ProgressRecorder {
 
 private final class SourceRecorder {
     var sources: [TextRecognitionSource] = []
+}
+
+private actor DecodeCounter {
+    private(set) var count = 0
+
+    func record() { count += 1 }
 }
 
 @MainActor

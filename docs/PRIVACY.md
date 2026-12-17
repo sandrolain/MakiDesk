@@ -98,11 +98,12 @@ identity asks again. A Developer ID-signed public release behaves best here.
   image is processed locally by Vision, kept in memory for the recognition and
   not written to disk. The recognized text goes to the system clipboard, to the
   in-memory clipboard history, or both, as chosen in Settings; “History only”
-  never touches the system pasteboard. An OCR request is explicit, so it is
-  recorded even while secure input is active; the history panel itself still
-  refuses to open in that state. While secure input is active, text copied to
-  the system clipboard is also marked `org.nspasteboard.ConcealedType`, so
-  clipboard managers that honour the convention skip it. Vision's language
+  never touches the system pasteboard. While secure input is active, OCR text
+  is not added to clipboard history automatically; the result HUD offers
+  **Save to History** as an explicit action. “History only” makes no automatic
+  write in this state. Text copied to the system clipboard is marked
+  `org.nspasteboard.ConcealedType`, so clipboard managers that honour the
+  convention skip it. Vision's language
   models stay resident in memory after the first use.
 - **Text on the pasteboard**, only through the clipboard-history poll, and only
   while secure input is off and the copy is not marked concealed/transient.

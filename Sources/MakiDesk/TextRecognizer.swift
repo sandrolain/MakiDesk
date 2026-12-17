@@ -64,6 +64,7 @@ struct TextRecognitionResult: Equatable, Sendable {
 enum TextRecognitionError: Error, Equatable, LocalizedError {
     case noText
     case visionFailed(String)
+    case detectorUnavailable(String)
     /// The picture for a source could not be taken (T41).
     case captureFailed
     /// There was no window under the pointer, or none in front.
@@ -75,6 +76,8 @@ enum TextRecognitionError: Error, Equatable, LocalizedError {
             return "No text found."
         case let .visionFailed(message):
             return "Text recognition failed: \(message)"
+        case let .detectorUnavailable(message):
+            return "Text detector could not start: \(message)"
         case .captureFailed:
             return "The picture could not be captured."
         case .noWindow:
@@ -90,39 +93,105 @@ enum TextRecognitionLayout {
         let box: CGRect
     }
 
-    /// Reading order: top to bottom, then left to right for blocks that share a
-    /// line. Vision's boxes are normalized with the origin at the bottom left.
-    static func joined(from blocks: [Block], sameLineTolerance: CGFloat = 0.01) -> String {
-        blocks.sorted { lhs, rhs in
-            if abs(lhs.box.maxY - rhs.box.maxY) > sameLineTolerance {
-                return lhs.box.maxY > rhs.box.maxY
+    /// Groups blocks into greedy visual lines, then reads each line left to
+    /// right. Two columns on the same baseline therefore form one visual line.
+    /// Vision's boxes are normalized with the origin at the bottom left.
+    static func joined(from blocks: [Block], sameLineTolerance: CGFloat = 0.5) -> String {
+        let visible = blocks.enumerated().compactMap { index, block -> (Int, Block)? in
+            guard block.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else {
+                return nil
             }
-            return lhs.box.minX < rhs.box.minX
+            return (index, block)
         }
-        .map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
-        .filter { $0.isEmpty == false }
-        .joined(separator: "\n")
+        guard visible.isEmpty == false else { return "" }
+
+        let sorted = visible.sorted { lhs, rhs in
+            if lhs.1.box.maxY != rhs.1.box.maxY { return lhs.1.box.maxY > rhs.1.box.maxY }
+            if lhs.1.box.minX != rhs.1.box.minX { return lhs.1.box.minX < rhs.1.box.minX }
+            if lhs.1.text != rhs.1.text { return lhs.1.text < rhs.1.text }
+            return lhs.0 < rhs.0
+        }
+
+        struct Row {
+            var blocks: [(Int, Block)]
+            var medianHeight: CGFloat
+            var medianCenterY: CGFloat
+        }
+        func median(_ values: [CGFloat]) -> CGFloat {
+            let values = values.sorted()
+            guard values.isEmpty == false else { return 0 }
+            let middle = values.count / 2
+            return values.count.isMultiple(of: 2)
+                ? (values[middle - 1] + values[middle]) / 2
+                : values[middle]
+        }
+
+        var rows: [Row] = []
+        for item in sorted {
+            let box = item.1.box
+            if let lastIndex = rows.indices.last,
+               abs(box.midY - rows[lastIndex].medianCenterY)
+                <= rows[lastIndex].medianHeight * sameLineTolerance {
+                rows[lastIndex].blocks.append(item)
+                rows[lastIndex].medianHeight = median(rows[lastIndex].blocks.map { $0.1.box.height })
+                rows[lastIndex].medianCenterY = median(rows[lastIndex].blocks.map { $0.1.box.midY })
+            } else {
+                rows.append(Row(blocks: [item], medianHeight: box.height,
+                                medianCenterY: box.midY))
+            }
+        }
+
+        var output: [String] = []
+        for (index, row) in rows.enumerated() {
+            let line = row.blocks.sorted { lhs, rhs in
+                if lhs.1.box.minX != rhs.1.box.minX { return lhs.1.box.minX < rhs.1.box.minX }
+                if lhs.1.text != rhs.1.text { return lhs.1.text < rhs.1.text }
+                return lhs.0 < rhs.0
+            }.map { $0.1.text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .joined(separator: " ")
+            if index > 0 {
+                let previous = rows[index - 1]
+                let gap = previous.medianCenterY - previous.medianHeight / 2
+                    - row.medianCenterY - row.medianHeight / 2
+                let typicalHeight = median([previous.medianHeight, row.medianHeight])
+                if gap > typicalHeight * 1.5 { output.append("") }
+            }
+            output.append(line)
+        }
+        return output.joined(separator: "\n")
+    }
+
+    static let minimumConfidence: Float = 0.3
+
+    static func confidenceFiltered<T>(_ candidates: [(candidate: T, confidence: Float)],
+                                      minimumConfidence: Float = minimumConfidence) -> [T] {
+        guard candidates.count > 1 else { return candidates.map(\.candidate) }
+        return candidates.filter { $0.confidence >= minimumConfidence }.map(\.candidate)
     }
 }
 
-/// Bounds the image Vision has to scan: a 5K selection is ~15 megapixels and
-/// buys nothing over 3000 px on the long side.
+/// Keeps Vision input bounded while enlarging small captures for more legible text.
 enum TextRecognitionImage {
     struct Prepared: Sendable {
         let image: CGImage
         let scaled: Bool
     }
 
-    static let maximumDimension = 3000
+    static let maximumDimension = 4096
+    static let minimumLongSide = 800
+    static let maximumUpscale = 3.0
 
     static func targetSize(for size: CGSize, maxDimension: Int = maximumDimension) -> CGSize {
         let width = max(1, size.width)
         let height = max(1, size.height)
         let longest = max(width, height)
-        guard longest > CGFloat(maxDimension) else {
+        if longest <= CGFloat(maxDimension), longest >= CGFloat(minimumLongSide) {
             return CGSize(width: width.rounded(), height: height.rounded())
         }
-        let factor = CGFloat(maxDimension) / longest
+        let factor = longest > CGFloat(maxDimension)
+            ? CGFloat(maxDimension) / longest
+            : min(CGFloat(minimumLongSide) / longest, maximumUpscale,
+                  CGFloat(maxDimension) / longest)
         return CGSize(width: max(1, (width * factor).rounded()),
                       height: max(1, (height * factor).rounded()))
     }
@@ -186,9 +255,7 @@ actor TextRecognizer: TextRecognizing {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            // Vision's text detector can fail to load on the first call in a
-            // process (the framework reports an E5RT compile error): one retry
-            // covers the transient case, then the caller is told (T41).
+            // Retry once for transient Vision failures before reporting an unavailable detector.
             logFailure(error, attempt: 1)
             try await Task.sleep(nanoseconds: 300_000_000)
             try Task.checkCancellation()
@@ -200,7 +267,7 @@ actor TextRecognizer: TextRecognizing {
                 throw CancellationError()
             } catch {
                 logFailure(error, attempt: 2)
-                throw TextRecognitionError.visionFailed(error.localizedDescription)
+                throw TextRecognitionError.detectorUnavailable(error.localizedDescription)
             }
         }
     }
@@ -239,11 +306,14 @@ actor TextRecognizer: TextRecognizing {
         }
         try Task.checkCancellation()
 
-        let blocks = (request.results ?? []).compactMap { observation -> TextRecognitionLayout.Block? in
+        let candidates = (request.results ?? []).compactMap { observation -> (TextRecognitionLayout.Block, Float)? in
             guard let candidate = observation.topCandidates(1).first else { return nil }
-            return TextRecognitionLayout.Block(text: candidate.string,
-                                               box: observation.boundingBox)
+            return (TextRecognitionLayout.Block(text: candidate.string,
+                                                box: observation.boundingBox), candidate.confidence)
         }
+        let blocks = TextRecognitionLayout.confidenceFiltered(candidates.map {
+            (candidate: $0.0, confidence: $0.1)
+        })
         let text = TextRecognitionLayout.joined(from: blocks)
         guard text.isEmpty == false else { throw TextRecognitionError.noText }
 

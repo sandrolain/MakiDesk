@@ -22,9 +22,15 @@ final class TextRecognizerTests: XCTestCase {
         )
         XCTAssertEqual(
             TextRecognitionImage.targetSize(for: CGSize(width: 3000, height: 2000),
-                                            maxDimension: 3000),
+                                            maxDimension: 4096),
             CGSize(width: 3000, height: 2000)
         )
+        XCTAssertEqual(TextRecognitionImage.targetSize(for: CGSize(width: 300, height: 100)),
+                       CGSize(width: 800, height: 267))
+        XCTAssertEqual(TextRecognitionImage.targetSize(for: CGSize(width: 6000, height: 1500)),
+                       CGSize(width: 4096, height: 1024))
+        XCTAssertEqual(TextRecognitionImage.targetSize(for: CGSize(width: 1000, height: 500)),
+                       CGSize(width: 1000, height: 500))
     }
 
     func testPreparedImageIsScaledAtNativePixelSize() {
@@ -39,16 +45,58 @@ final class TextRecognizerTests: XCTestCase {
         XCTAssertFalse(small.scaled)
         XCTAssertEqual(small.image.width, 800)
         XCTAssertEqual(small.image.height, 200)
+
+        let upscaled = TextRecognitionImage.prepared(Self.blankImage(width: 300, height: 100))
+        XCTAssertTrue(upscaled.scaled)
+        XCTAssertEqual(upscaled.image.width, 800)
+        XCTAssertEqual(upscaled.image.height, 267)
     }
 
-    func testLinesAreOrderedTopToBottomThenLeftToRight() {
+    func testBlocksOnTheSameLineUseSpacesAndRowsReadTopToBottom() {
         let blocks: [TextRecognitionLayout.Block] = [
-            .init(text: "bottom", box: CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.05)),
+            .init(text: "bottom", box: CGRect(x: 0.1, y: 0.72, width: 0.2, height: 0.05)),
             .init(text: "right", box: CGRect(x: 0.5, y: 0.8, width: 0.2, height: 0.05)),
             .init(text: "left", box: CGRect(x: 0.1, y: 0.8, width: 0.2, height: 0.05)),
             .init(text: "   ", box: CGRect(x: 0.1, y: 0.5, width: 0.2, height: 0.05)),
         ]
-        XCTAssertEqual(TextRecognitionLayout.joined(from: blocks), "left\nright\nbottom")
+        XCTAssertEqual(TextRecognitionLayout.joined(from: blocks), "left right\nbottom")
+    }
+
+    func testTwoColumnsAtEachBaselineAreReadAsVisualRowsLeftToRight() {
+        let blocks: [TextRecognitionLayout.Block] = [
+            .init(text: "top right", box: CGRect(x: 0.7, y: 0.8, width: 0.2, height: 0.04)),
+            .init(text: "bottom left", box: CGRect(x: 0.1, y: 0.72, width: 0.2, height: 0.04)),
+            .init(text: "top left", box: CGRect(x: 0.1, y: 0.8, width: 0.2, height: 0.04)),
+            .init(text: "bottom right", box: CGRect(x: 0.7, y: 0.72, width: 0.2, height: 0.04)),
+        ]
+        XCTAssertEqual(TextRecognitionLayout.joined(from: blocks),
+                       "top left top right\nbottom left bottom right")
+    }
+
+    func testLargeVerticalGapStartsANewParagraph() {
+        let blocks: [TextRecognitionLayout.Block] = [
+            .init(text: "first", box: CGRect(x: 0.1, y: 0.8, width: 0.2, height: 0.04)),
+            .init(text: "second", box: CGRect(x: 0.1, y: 0.65, width: 0.2, height: 0.04)),
+        ]
+        XCTAssertEqual(TextRecognitionLayout.joined(from: blocks), "first\n\nsecond")
+    }
+
+    func testIdenticalBoxesHaveDeterministicTextTieBreak() {
+        let box = CGRect(x: 0.2, y: 0.6, width: 0.2, height: 0.05)
+        let blocks = [TextRecognitionLayout.Block(text: "zebra", box: box),
+                      TextRecognitionLayout.Block(text: "alpha", box: box)]
+        XCTAssertEqual(TextRecognitionLayout.joined(from: blocks), "alpha zebra")
+    }
+
+    func testConfidenceFilterDropsWeakCandidatesUnlessTheyAreTheOnlyCandidate() {
+        let filtered = TextRecognitionLayout.confidenceFiltered([
+            (candidate: "strong", confidence: 0.8),
+            (candidate: "weak", confidence: 0.29),
+        ])
+        XCTAssertEqual(filtered, ["strong"])
+        XCTAssertEqual(TextRecognitionLayout.confidenceFiltered([
+            (candidate: "only", confidence: 0.1),
+        ]), ["only"])
     }
 
     func testPreviewKeepsFourLinesAndCutsLongOnes() {

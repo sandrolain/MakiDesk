@@ -98,15 +98,20 @@ extension HUDMessage {
     // MARK: - Text recognition
 
     static func textCopied(size: String, preview: String,
-                           to output: TextRecognitionOutput) -> HUDMessage {
+                           to output: TextRecognitionOutput,
+                           historySkipped: Bool = false) -> HUDMessage {
         let title: String
         switch output {
         case .pasteboard:
             title = "Text copied · \(size)"
         case .pasteboardAndHistory:
-            title = "Text copied · \(size) · ⌥V keeps it"
+            title = historySkipped
+                ? "Text copied · \(size) · history skipped"
+                : "Text copied · \(size) · ⌥V keeps it"
         case .historyOnly:
-            title = "Text in clipboard history · \(size) · ⌥V"
+            title = historySkipped
+                ? "Text recognized · \(size) · history skipped"
+                : "Text in clipboard history · \(size) · ⌥V"
         }
         return HUDMessage(title: title, symbol: "text.viewfinder", detail: preview)
     }

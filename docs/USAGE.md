@@ -1612,23 +1612,36 @@ a click without dragging, cancels without copying anything.
   the Copied Image** in the same menu reads it directly, downscales it if it is
   larger than 4000 px on one side, and sends it to Vision. A copy that the app
   marked private (`org.nspasteboard.ConcealedType`) is refused instead of read.
-- The notice that reports the result also offers **New Note**, **Send to
-  Shelf** and, when the text was not copied, **Copy** — so the text can go
-  straight where it is needed.
+- OCR orders text by visual rows from top to bottom, then from left to right
+  within each row. Blocks on the same row are joined with spaces; a large gap
+  between rows becomes a blank line. Same-height columns are read across each
+  row, rather than as separate column-sized passages.
+- The notice that reports the result also offers **New Note** and **Send to
+  Shelf**. When secure input is active, it offers **Save to History** for an
+  explicit history insertion; with **history only**, it also offers **Copy**,
+  which marks the pasteboard text concealed. When secure input is off, **Copy**
+  remains available for history-only results.
 - A **Reading text…** notice stays on screen while Vision works — a large area
   can take a couple of seconds — and goes away on its own when the result or the
   error arrives. It is excluded from screenshots and recordings, like every
   notice.
-- The area is captured at native resolution; an image longer than 3000 px on
-  one side is downscaled before recognition.
+- Small images are enlarged for recognition when their long side is under
+  800 px (up to 3×); larger images stay at their captured size up to 4096 px
+  on the long side. Oversized images are reduced to that 4096 px limit. OCR
+  ignores blocks below 0.3 confidence when multiple blocks were found, while
+  keeping a sole block even when its confidence is low.
 - Vision's text detector can fail to start (the framework reports an E5RT
   compile error, typically after a long uptime or a wake): MakiDesk retries once
   and then says so instead of showing a raw error code. Restarting the app
   usually clears it; if it persists, restart the Mac. The failure is logged as
   `ocr failed attempt=… domain=… code=…` without any of the text read.
 - **Settings ▸ Panels ▸ Text recognition** chooses where the text goes:
-  **clipboard**, **clipboard and history** (the default, what used to happen by
-  accident) or **history only**, which leaves the system pasteboard untouched.
+  **clipboard**, **clipboard and history** (the default) or **history only**,
+  which leaves the system pasteboard untouched. While secure input is active,
+  clipboard-and-history copies are marked concealed and skipped by history;
+  history-only performs no automatic write. Use **Save to History** in the
+  result notice to add the recognized text explicitly. The notice's title says
+  when the history insertion was skipped.
   It also chooses whether the clipboard panel opens after recognizing: never
   (default), only when the text is not copied, or always. The panel never opens
   for a stale result or after you have switched to another app. The clipboard
