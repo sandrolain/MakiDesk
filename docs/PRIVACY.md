@@ -377,9 +377,11 @@ finished loading, kept only to suggest addresses already visited. There is no
 browsing-history screen and no "recently closed" archive. Page content, form
 values, cookies and summaries are not written to those files.
 
-Private tabs use `WKWebsiteDataStore.nonPersistent()`, are excluded from tab
+Private tabs each retain their own `WKWebsiteDataStore.nonPersistent()` for the
+tab's lifetime, including across WebKit session recreation. The store is
+released when the tab closes or expires. They are excluded from tab
 and address-history persistence, and do not record completed visits. Their
-cookies and site data are discarded when the tab's WebKit session ends. The
+cookies and site data are discarded when the tab closes or expires. The
 Reader view extracts visible page text in memory for display; it does not write
 the text to disk. Clearing website data is an explicit action that removes
 WebKit records matching the current site's host and related subdomains from

@@ -15,6 +15,7 @@ struct BrowserNavigationState: Sendable {
 @MainActor
 final class BrowserTabSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     private(set) var tabID: UUID
+    var hasBlockerList = false
     private(set) var webView: WKWebView!
     private weak var store: BrowserStore?
     private var stateObservations: [NSKeyValueObservation] = []
@@ -178,6 +179,10 @@ final class BrowserTabSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
     func webView(_ webView: WKWebView,
                  decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if navigationAction.targetFrame?.isMainFrame != false,
+           let destination = navigationAction.request.url {
+            store?.prepareBlockerForNavigation(tabID: tabID, destination: destination)
+        }
         if navigationAction.shouldPerformDownload {
             isHandlingDownloadNavigation = true
             decisionHandler(.download)

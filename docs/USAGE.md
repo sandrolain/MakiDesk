@@ -1180,7 +1180,9 @@ browser without touching MakiDesk.
 - **Private tab.** Choose **New Private Tab** from the plus button's menu or
   press `⌥⌘T`. Private tabs use a temporary WebKit data store, do not add
   entries to address history and are omitted from saved tabs when the browser
-  closes. Close the tab to discard its cookies and site data.
+  closes. Their private browsing session stays available while the tab remains
+  open, including after its web process restarts. Close the tab to discard its
+  cookies and site data.
 - **Reader mode.** Select the page-with-text button in the left rail on a
   finished page to show its readable article text in a clean, adjustable-size
   view. **Summarize** hands the page to the existing summary panel; the reader
@@ -1241,7 +1243,8 @@ browser without touching MakiDesk.
 - **Ad blocker.** Blocking is on by default and uses WebKit's content-blocker
   API, not JavaScript injected into the page. Disable it for the current site
   (persisted) or only for the current tab (until the tab navigates) from the
-  shield or the tab's context menu. The first version ships a compact starter
+  shield or the tab's context menu. The blocker policy follows a new destination
+  without recreating the tab. The first version ships a compact starter
   list of common ad and tracking networks; it blocks their requests but does
   not hide editorial elements, and it is not a full uBlock replacement. The
   full EasyList/EasyPrivacy pipeline is described in the browser analysis.

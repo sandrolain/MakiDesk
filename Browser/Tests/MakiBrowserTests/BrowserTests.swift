@@ -6,6 +6,14 @@ import MakiShared
 
 @MainActor
 final class BrowserTests: XCTestCase {
+    private func isolatedStore() -> (BrowserStore, URL) {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("MakiBrowser-Isolated-\(UUID().uuidString)", isDirectory: true)
+        try! FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return (BrowserStore(
+            tabStore: BrowserTabStore(fileURL: directory.appendingPathComponent("tabs.json")),
+            settingsStore: BrowserSettingsStore(fileURL: directory.appendingPathComponent("settings.json")),
+            historyStore: BrowserHistoryStore(fileURL: directory.appendingPathComponent("history.json"))), directory)
+    }
     func testCustomThemeSetsBrowserChromeColorsAndAppearance() {
         let document = TerminalThemeDocument(
             id: "custom",
@@ -720,7 +728,7 @@ final class BrowserTests: XCTestCase {
         store.stop()
     }
 
-    func testBlockerToggleRecreatesSelectedSessionWithoutChangingTab() async throws {
+    func testBlockerToggleUpdatesRuleWithoutRecreatingSelectedSession() async throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("MakiBrowserBlockerToggle-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -735,16 +743,88 @@ final class BrowserTests: XCTestCase {
         let tab = BrowserTab(url: url, title: "Blocker test")
         store.tabs = [tab]
         store.selectedTabID = tab.id
+        var mutations: [Bool] = []
+        store.contentRuleListMutation = { _, _, adding in mutations.append(adding) }
         await store.start()
         let originalSession = try XCTUnwrap(store.selectedSession)
 
         store.toggleBlockerForSelectedDomain()
 
         let replacementSession = try XCTUnwrap(store.selectedSession)
-        XCTAssertFalse(originalSession === replacementSession)
-        XCTAssertEqual(replacementSession.tabID, tab.id)
+        XCTAssertTrue(originalSession === replacementSession)
+        XCTAssertEqual(store.sessionRevision, 1)
         XCTAssertEqual(store.selectedTab?.url, url)
         XCTAssertFalse(store.isBlockerEnabled(for: tab))
+        XCTAssertEqual(mutations, [false])
+        store.toggleBlockerForSelectedDomain()
+        store.prepareBlockerForNavigation(tabID: tab.id, destination: url)
+        XCTAssertEqual(mutations, [false, true])
+        store.stop()
+    }
+
+    func testContentRuleActionIsIdempotent() {
+        XCTAssertEqual(BrowserContentRuleAction.next(isInstalled: false, shouldBeInstalled: true), .add)
+        XCTAssertEqual(BrowserContentRuleAction.next(isInstalled: true, shouldBeInstalled: false), .remove)
+        XCTAssertEqual(BrowserContentRuleAction.next(isInstalled: true, shouldBeInstalled: true), .none)
+        XCTAssertEqual(BrowserContentRuleAction.next(isInstalled: false, shouldBeInstalled: false), .none)
+    }
+
+    func testCrossDomainBlockerCommitKeepsCurrentSession() async throws {
+        let (store, directory) = isolatedStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let originalURL = try XCTUnwrap(URL(string: "https://first.example/path"))
+        let nextURL = try XCTUnwrap(URL(string: "https://second.example/path"))
+        let tab = BrowserTab(url: originalURL, title: "Navigation")
+        store.settings.disabledBlockerDomains.insert("second.example")
+        store.tabs = [tab]
+        store.selectedTabID = tab.id
+        await store.start()
+        let session = try XCTUnwrap(store.selectedSession)
+        let revision = store.sessionRevision
+
+        store.sessionDidCommit(session, url: nextURL)
+
+        XCTAssertTrue(store.selectedSession === session)
+        XCTAssertEqual(store.sessionRevision, revision)
+        store.stop()
+    }
+
+    func testPrivateTabsReuseTheirOwnWebsiteDataStore() throws {
+        let (store, directory) = isolatedStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let first = store.newTab(title: "Private 1", select: false, isPrivate: true)
+        let second = store.newTab(title: "Private 2", select: false, isPrivate: true)
+        let firstSession = try XCTUnwrap(store.ensureSession(for: first.id))
+        let initialDataStore = firstSession.webView.configuration.websiteDataStore
+        firstSession.stop()
+        store.sessions.removeValue(forKey: first.id)
+        let recreatedConfiguration = try XCTUnwrap(store.ensureSession(for: first.id)).webView.configuration
+        let secondConfiguration = try XCTUnwrap(store.ensureSession(for: second.id)).webView.configuration
+        XCTAssertTrue(initialDataStore === recreatedConfiguration.websiteDataStore)
+        XCTAssertFalse(initialDataStore === secondConfiguration.websiteDataStore)
+        store.stop()
+    }
+
+    func testClosingPrivateTabReleasesItsWebsiteDataStore() throws {
+        let (store, directory) = isolatedStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let tab = store.newTab(title: "Private", select: false, isPrivate: true)
+        _ = store.ensureSession(for: tab.id)
+        XCTAssertNotNil(store.privateDataStores[tab.id])
+        store.close(tab.id)
+        XCTAssertNil(store.privateDataStores[tab.id])
+        store.stop()
+    }
+
+    func testExpiredPrivateTabReleasesItsWebsiteDataStore() throws {
+        let (store, directory) = isolatedStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let tab = store.newTab(title: "Private", select: false, isPrivate: true)
+        _ = store.ensureSession(for: tab.id)
+        XCTAssertNotNil(store.privateDataStores[tab.id])
+        store.tabs[0].lastUsed = Date(timeIntervalSinceNow: -3600 * 24 * 3)
+        store.tick(now: Date())
+        XCTAssertNil(store.privateDataStores[tab.id])
         store.stop()
     }
 

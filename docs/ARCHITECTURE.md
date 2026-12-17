@@ -854,9 +854,11 @@ local key monitor in `BrowserWindowController`, not by the global Carbon table.
 
 `BrowserAdBlocker` compiles a content-rule list from the starter domain array
 and attaches it before the web view is created. The per-domain exception lives
-in `browser-settings.json`; a tab can override it for the session. Because a
-content-rule list is fixed when the configuration is made, changing the blocker
-rebuilds the affected web view and reloads its URL. The starter list is a real
+in `browser-settings.json`; a tab can override it for the session. The store
+adds or removes the compiled rule on the existing session's
+`WKUserContentController`; explicit blocker toggles reload the current page so
+the new policy takes effect, while a cross-domain commit updates the rule for
+subsequent page loads without replacing the session. The starter list is a real
 network blocker, not a full EasyList/uBO replacement; the production conversion
 pipeline is described in the browser analysis.
 The WebKit representable is keyed by session identity rather than tab identity,
@@ -934,9 +936,10 @@ pending tab save before the process exits. There is no browsing-history screen a
 cache on disk. MakiDesk launches the helper through `BrowserLauncher`; `task
 bundle` embeds it and `task reload` kills it before rebuilding.
 
-Private tab identity is session-only: private tabs use a nonpersistent WebKit
-data store, are filtered from tab snapshots and history writes, and are dropped
-when their tabs close. The opt-in `webInspectorEnabled` setting supplies the
+Private tab identity is session-only: each private tab retains its own
+nonpersistent WebKit data store across session recreation. It is released when
+the tab closes or expires; private tabs are filtered from tab snapshots and
+history writes. The opt-in `webInspectorEnabled` setting supplies the
 default for `WKWebView.isInspectable`; a session-only per-tab override powers
 the icon-rail toggle. Reader mode and summaries share a bounded page-text
 extractor that scores semantic/article containers, penalizes link-heavy blocks,

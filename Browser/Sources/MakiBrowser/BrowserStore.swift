@@ -71,7 +71,7 @@ final class BrowserStore {
 
     @ObservationIgnored private(set) var blockerList: WKContentRuleList?
     @ObservationIgnored private var blockerReady = false
-    @ObservationIgnored private var sessions: [UUID: BrowserTabSession] = [:]
+    @ObservationIgnored var sessions: [UUID: BrowserTabSession] = [:]
     @ObservationIgnored private var downloadIDs: [ObjectIdentifier: UUID] = [:]
     @ObservationIgnored private var downloadObjects: [UUID: WKDownload] = [:]
     @ObservationIgnored private var faviconImages: [UUID: Data] = [:]
@@ -90,10 +90,11 @@ final class BrowserStore {
     @ObservationIgnored private var lastActivityWrite: [UUID: Date] = [:]
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var stopped = false
-    @ObservationIgnored private var rebuilding: Set<UUID> = []
     @ObservationIgnored private var provisionalNavigations: Set<UUID> = []
     @ObservationIgnored private var queuedExternalURLs: [URL] = []
     @ObservationIgnored private var privateTabIDs: Set<UUID> = []
+    @ObservationIgnored var privateDataStores: [UUID: WKWebsiteDataStore] = [:]
+    @ObservationIgnored var contentRuleListMutation: ((WKUserContentController, WKContentRuleList, Bool) -> Void)?
     @ObservationIgnored private var readerTask: Task<Void, Never>?
     @ObservationIgnored private var readerGeneration = UUID()
     @ObservationIgnored private var findTask: Task<Void, Never>?
@@ -136,6 +137,7 @@ final class BrowserStore {
         blockerList = await blocker.prepare()
         guard !stopped else { return }
         blockerReady = true
+        for tab in tabs { applyBlockerState(for: tab.id, reload: false) }
 
         if tabs.isEmpty {
             let tab = BrowserTab(title: "New Tab")
@@ -591,6 +593,7 @@ final class BrowserStore {
         lastActivityWrite.removeValue(forKey: tabID)
         tabs.removeAll { $0.id == tabID }
         privateTabIDs.remove(tabID)
+        privateDataStores.removeValue(forKey: tabID)
         if summaryTabID == tabID {
             summaryController.cancel()
             summary = .idle
@@ -655,6 +658,7 @@ final class BrowserStore {
             navigationFailures.removeValue(forKey: id)
             provisionalNavigations.remove(id)
             privateTabIDs.remove(id)
+            privateDataStores.removeValue(forKey: id)
         }
         if let summaryTabID, expiredIDs.contains(summaryTabID) {
             cancelSummary()
@@ -842,7 +846,7 @@ final class BrowserStore {
             settings.disabledBlockerDomains.insert(domain)
         }
         settingsStore.save(settings)
-        rebuildTabs(for: domain)
+        updateBlockerTabs(for: domain, reload: true)
     }
 
     func toggleBlockerForSelectedTab() {
@@ -850,7 +854,7 @@ final class BrowserStore {
         let enabled = isBlockerEnabled(for: tab)
         guard let index = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
         tabs[index].blockerOverride = !enabled
-        rebuild(tab.id)
+        applyBlockerState(for: tab.id, reload: true)
     }
 
     func updateSettings(_ newSettings: BrowserSettings) {
@@ -869,7 +873,7 @@ final class BrowserStore {
             summaryTabID = nil
         }
         if blockerChanged {
-            for tab in tabs { rebuild(tab.id) }
+            for tab in tabs { applyBlockerState(for: tab.id, reload: true) }
         }
     }
 
@@ -898,26 +902,40 @@ final class BrowserStore {
         settingsStore.save(settings)
     }
 
-    private func rebuildTabs(for domain: String) {
+    private func updateBlockerTabs(for domain: String, reload: Bool) {
         let affected = tabs.filter {
             $0.url.flatMap(BrowserDomain.registrableDomain) == domain
         }
-        for tab in affected { rebuild(tab.id) }
+        for tab in affected { applyBlockerState(for: tab.id, reload: reload) }
     }
 
-    private func rebuild(_ tabID: UUID) {
-        guard tabs.contains(where: { $0.id == tabID }) else { return }
-        rebuilding.insert(tabID)
-        provisionalNavigations.remove(tabID)
-        navigationFailures.removeValue(forKey: tabID)
-        sessions[tabID]?.stop()
-        sessions.removeValue(forKey: tabID)
-        sessionRevision &+= 1
-        if selectedTabID == tabID {
-            _ = ensureSession(for: tabID)
+    func prepareBlockerForNavigation(tabID: UUID, destination: URL?) {
+        applyBlockerState(for: tabID, reload: false, domain: destination.flatMap(BrowserDomain.registrableDomain))
+    }
+
+    private func applyBlockerState(for tabID: UUID, reload: Bool, domain overrideDomain: String? = nil) {
+        guard let tab = tabs.first(where: { $0.id == tabID }),
+              let session = sessions[tabID], let blockerList else { return }
+        let enabled = blockerReady && BrowserBlockerPolicy.isEnabled(
+            settings: settings,
+            tab: tab,
+            domain: overrideDomain ?? tab.url.flatMap(BrowserDomain.registrableDomain)
+        )
+        let controller = session.webView.configuration.userContentController
+        let action = BrowserContentRuleAction.next(isInstalled: session.hasBlockerList, shouldBeInstalled: enabled)
+        switch action {
+        case .add:
+            if let contentRuleListMutation { contentRuleListMutation(controller, blockerList, true) }
+            else { controller.add(blockerList) }
+            session.hasBlockerList = true
+        case .remove:
+            if let contentRuleListMutation { contentRuleListMutation(controller, blockerList, false) }
+            else { controller.remove(blockerList) }
+            session.hasBlockerList = false
+        case .none:
+            break
         }
-        rebuilding.remove(tabID)
-        scheduleSave()
+        if reload, action != .none { session.webView.reload() }
     }
 
     // MARK: - Summary
@@ -1006,8 +1024,10 @@ final class BrowserStore {
               let tab = tabs.first(where: { $0.id == tabID }),
               let host = tab.url?.host?.lowercased() else { return }
         siteDataConfirmationTabID = nil
-        guard !privateTabIDs.contains(tabID) || sessions[tabID] != nil else { return }
-        let dataStore = sessions[tabID]?.webView.configuration.websiteDataStore ?? WKWebsiteDataStore.default()
+        guard !privateTabIDs.contains(tabID) || sessions[tabID] != nil || privateDataStores[tabID] != nil else { return }
+        let dataStore = sessions[tabID]?.webView.configuration.websiteDataStore
+            ?? privateDataStores[tabID]
+            ?? WKWebsiteDataStore.default()
         let types = WKWebsiteDataStore.allWebsiteDataTypes()
         let records: [WKWebsiteDataRecord] = await withCheckedContinuation { (continuation: CheckedContinuation<[WKWebsiteDataRecord], Never>) in
             dataStore.fetchDataRecords(ofTypes: types) { continuation.resume(returning: $0) }
@@ -1076,8 +1096,8 @@ final class BrowserStore {
                                                         tab: tabs[index],
                                                         domain: newDomain)
         scheduleSave()
-        if oldEnabled != newEnabled, !rebuilding.contains(tabID) {
-            rebuild(tabID)
+        if oldEnabled != newEnabled {
+            applyBlockerState(for: tabID, reload: false)
         }
     }
 
@@ -1344,6 +1364,11 @@ final class BrowserStore {
                                         configuration: configuration,
                                         store: self,
                                         isInspectable: isWebInspectorEnabled(for: tabID))
+        session.hasBlockerList = blockerReady && BrowserBlockerPolicy.isEnabled(
+            settings: settings,
+            tab: tab,
+            domain: tab.url.flatMap(BrowserDomain.registrableDomain)
+        ) && blockerList != nil
         sessions[tabID] = session
         if let url = tab.url {
             session.load(url)
@@ -1354,9 +1379,13 @@ final class BrowserStore {
 
     private func makeConfiguration(for tab: BrowserTab) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = privateTabIDs.contains(tab.id)
-            ? WKWebsiteDataStore.nonPersistent()
-            : WKWebsiteDataStore.default()
+        if privateTabIDs.contains(tab.id) {
+            let dataStore = privateDataStores[tab.id] ?? WKWebsiteDataStore.nonPersistent()
+            privateDataStores[tab.id] = dataStore
+            configuration.websiteDataStore = dataStore
+        } else {
+            configuration.websiteDataStore = WKWebsiteDataStore.default()
+        }
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.applicationNameForUserAgent = "MakiDesk/\(BrowserVersion.string)"
         if blockerReady,
@@ -1365,6 +1394,7 @@ final class BrowserStore {
                                           tab: tab,
                                           domain: tab.url.flatMap(BrowserDomain.registrableDomain)) {
             configuration.userContentController.add(blockerList)
+            // The session records the initial rule state after construction.
         }
         return configuration
     }
@@ -1478,6 +1508,17 @@ final class BrowserStore {
                                          sidebarWidth: sidebarWidth,
                                          expandedSidebarWidth: expandedSidebarWidth)
         return (tabStore, payload)
+    }
+}
+
+enum BrowserContentRuleAction: Equatable {
+    case add
+    case remove
+    case none
+
+    static func next(isInstalled: Bool, shouldBeInstalled: Bool) -> Self {
+        guard isInstalled != shouldBeInstalled else { return .none }
+        return shouldBeInstalled ? .add : .remove
     }
 }
 
