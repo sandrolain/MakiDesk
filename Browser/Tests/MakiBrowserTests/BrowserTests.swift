@@ -6,6 +6,63 @@ import MakiShared
 
 @MainActor
 final class BrowserTests: XCTestCase {
+    func testDialogPresenterCompletionsAreSingleShotAndStopCancelsPendingCallbacks() throws {
+        let (store, directory) = isolatedStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let tab = store.newTab(title: "Dialogs", select: true)
+        let session = try XCTUnwrap(store.ensureSession(for: tab.id))
+        let presenter = FakeBrowserDialogPresenter()
+        session.dialogPresenter = presenter
+
+        var counts = Array(repeating: 0, count: 5)
+        presenter.alert(title: "", message: "", window: nil,
+                        completion: session.pending(cancel: {}, completion: { (_: Bool) in counts[0] += 1 }))
+        presenter.completeAlert(true); presenter.completeAlert(true)
+        presenter.confirm(title: "", message: "", window: nil,
+                          completion: session.pending(cancel: {}, completion: { (_: Bool) in counts[1] += 1 }))
+        presenter.completeConfirm(false); presenter.completeConfirm(false)
+        presenter.prompt(title: "", message: "", defaultText: nil, window: nil,
+                         completion: session.pending(cancel: {}, completion: { (_: String?) in counts[2] += 1 }))
+        presenter.completePrompt("answer"); presenter.completePrompt("late")
+        presenter.openPanel(allowsDirectories: false, allowsMultipleSelection: false, window: nil,
+                            completion: session.pending(cancel: {}, completion: { (_: [URL]?) in counts[3] += 1 }))
+        presenter.completeOpenPanel(nil); presenter.completeOpenPanel(nil)
+        presenter.credentials(title: "", message: "", window: nil,
+                              completion: session.pending(cancel: {}, completion: { (_: (String, String)?) in counts[4] += 1 }))
+        presenter.completeCredentials(("user", "secret")); presenter.completeCredentials(nil)
+        XCTAssertEqual(counts, [1, 1, 1, 1, 1])
+
+        var stopValues: [String?] = []
+        presenter.prompt(title: "", message: "", defaultText: nil, window: nil,
+                         completion: session.pending(cancel: { stopValues.append(nil) },
+                                                     completion: { value in stopValues.append(value) }))
+        session.stop()
+        XCTAssertEqual(stopValues.count, 1)
+        XCTAssertNil(stopValues[0])
+        presenter.completePrompt("late")
+        XCTAssertEqual(stopValues.count, 1)
+        store.stop()
+    }
+
+    func testNavigationDecisionTable() {
+        let cases: [(String, WKNavigationType, NSEvent.ModifierFlags, Int, Bool, BrowserNavigationDecision)] = [
+            ("https://example.com", .linkActivated, [], 0, true, .allow),
+            ("https://example.com", .linkActivated, .command, 0, true, .newBackgroundTab),
+            ("https://example.com", .linkActivated, [], 4, true, .newBackgroundTab),
+            ("https://example.com", .linkActivated, .command, 0, false, .allow),
+            ("https://example.com", .other, .command, 4, true, .allow),
+            ("about:blank", .other, [], 0, true, .allow),
+            ("file:///tmp/a", .linkActivated, [], 0, true, .block),
+            ("mailto:a@example.com", .linkActivated, [], 0, true, .external(scheme: "mailto", host: "")),
+            ("tel:123", .other, [], 0, true, .block),
+            ("custom://host/path", .linkActivated, [], 0, true, .external(scheme: "custom", host: "host")),
+        ]
+        for (raw, type, flags, button, main, expected) in cases {
+            XCTAssertEqual(BrowserNavigationDecision.decide(url: URL(string: raw)!, navigationType: type,
+                                                            modifierFlags: flags, buttonNumber: button, isMainFrame: main), expected, raw)
+        }
+    }
+
     private func isolatedStore() -> (BrowserStore, URL) {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("MakiBrowser-Isolated-\(UUID().uuidString)", isDirectory: true)
         try! FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -838,6 +895,28 @@ final class BrowserTests: XCTestCase {
         XCTAssertTrue((0...1).contains(color.green))
         XCTAssertTrue((0...1).contains(color.blue))
     }
+}
+
+@MainActor
+private final class FakeBrowserDialogPresenter: BrowserDialogPresenter {
+    private var alertCompletion: ((Bool) -> Void)?
+    private var confirmCompletion: ((Bool) -> Void)?
+    private var promptCompletion: ((String?) -> Void)?
+    private var openPanelCompletion: (([URL]?) -> Void)?
+    private var credentialsCompletion: (((String, String)?) -> Void)?
+
+    func alert(title: String, message: String, window: NSWindow?, completion: @escaping (Bool) -> Void) { alertCompletion = completion }
+    func confirm(title: String, message: String, window: NSWindow?, completion: @escaping (Bool) -> Void) { confirmCompletion = completion }
+    func prompt(title: String, message: String, defaultText: String?, window: NSWindow?, completion: @escaping (String?) -> Void) { promptCompletion = completion }
+    func openPanel(allowsDirectories: Bool, allowsMultipleSelection: Bool, window: NSWindow?, completion: @escaping ([URL]?) -> Void) { openPanelCompletion = completion }
+    func credentials(title: String, message: String, window: NSWindow?, completion: @escaping ((String, String)?) -> Void) { credentialsCompletion = completion }
+    func confirmExternal(title: String, message: String, window: NSWindow?, completion: @escaping (Bool) -> Void) { completion(false) }
+
+    func completeAlert(_ value: Bool) { alertCompletion?(value) }
+    func completeConfirm(_ value: Bool) { confirmCompletion?(value) }
+    func completePrompt(_ value: String?) { promptCompletion?(value) }
+    func completeOpenPanel(_ value: [URL]?) { openPanelCompletion?(value) }
+    func completeCredentials(_ value: (String, String)?) { credentialsCompletion?(value) }
 }
 
 private enum BrowserTestError: Error {

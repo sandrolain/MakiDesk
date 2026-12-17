@@ -927,6 +927,15 @@ download so a file response does not replace the current page with an error
 screen. Closing a tab cancels its active downloads; closing the browser ends
 the in-memory download list.
 
+`BrowserTabSession` presents upload, JavaScript and HTTP authentication sheets
+through the injectable `BrowserDialogPresenter`. Pending WebKit callbacks are
+single-shot and receive cancellation values when the session stops. HTTP Basic
+and Digest credentials use WebKit's session-only credential persistence. A
+pure navigation decision maps link gestures to background tabs, blocks `file:`
+URLs and asks before handing external schemes to `NSWorkspace`. Popup windows
+without a direct link gesture are blocked with a short notice; gesture popups
+retain the URL-only new-tab behavior.
+
 Tabs, pin state, last use, favicon colour, blocker exceptions and the address
 history are written atomically to `browser-tabs.json`, `browser-settings.json`
 and `browser-history.json` with a two-second debounce for the tab list; expired

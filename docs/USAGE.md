@@ -1240,6 +1240,12 @@ browser without touching MakiDesk.
   replaces the web view with an error page identifying common network and
   certificate problems, with **Reload** and **Go Back** actions. Stopping a
   load does not show an error.
+  `⌘`-click and middle-click open links in a background tab. Links such as
+  `mailto:` and `tel:` ask before opening another app; local `file:` links are blocked.
+- **Page dialogs and uploads.** JavaScript alert, confirm and prompt appear as
+  sheets; file inputs open a file chooser. HTTP Basic/Digest login asks for a
+  username and password for the current session only. Popup windows without a
+  direct link gesture are blocked and shown as a brief notice.
 - **Ad blocker.** Blocking is on by default and uses WebKit's content-blocker
   API, not JavaScript injected into the page. Disable it for the current site
   (persisted) or only for the current tab (until the tab navigates) from the

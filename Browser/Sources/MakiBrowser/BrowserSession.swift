@@ -2,6 +2,76 @@ import AppKit
 import Foundation
 import WebKit
 
+enum BrowserNavigationDecision: Equatable {
+    case allow, block, download, newBackgroundTab, external(scheme: String, host: String)
+
+    static func decide(url: URL, navigationType: WKNavigationType, modifierFlags: NSEvent.ModifierFlags,
+                       buttonNumber: Int, isMainFrame: Bool, shouldPerformDownload: Bool = false) -> BrowserNavigationDecision {
+        if shouldPerformDownload { return .download }
+        guard url.scheme?.lowercased() != "file" else { return .block }
+        let scheme = (url.scheme ?? "").lowercased()
+        let internalSchemes: Set<String> = ["http", "https", "about", "blob", "data"]
+        if !internalSchemes.contains(scheme) {
+            return isMainFrame && navigationType == .linkActivated ? .external(scheme: scheme, host: url.host ?? "") : .block
+        }
+        if isMainFrame && navigationType == .linkActivated &&
+            (modifierFlags.contains(.command) || buttonNumber == 4) { return .newBackgroundTab }
+        return .allow
+    }
+}
+
+@MainActor
+protocol BrowserDialogPresenter {
+    func openPanel(allowsDirectories: Bool, allowsMultipleSelection: Bool, window: NSWindow?, completion: @escaping ([URL]?) -> Void)
+    func alert(title: String, message: String, window: NSWindow?, completion: @escaping (Bool) -> Void)
+    func confirm(title: String, message: String, window: NSWindow?, completion: @escaping (Bool) -> Void)
+    func prompt(title: String, message: String, defaultText: String?, window: NSWindow?, completion: @escaping (String?) -> Void)
+    func credentials(title: String, message: String, window: NSWindow?, completion: @escaping ((String, String)?) -> Void)
+    func confirmExternal(title: String, message: String, window: NSWindow?, completion: @escaping (Bool) -> Void)
+}
+
+@MainActor
+struct AppKitBrowserDialogPresenter: BrowserDialogPresenter {
+    func openPanel(allowsDirectories: Bool, allowsMultipleSelection: Bool, window: NSWindow?, completion: @escaping ([URL]?) -> Void) {
+        guard let window else { completion(nil); return }
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = allowsMultipleSelection
+        panel.canChooseDirectories = allowsDirectories
+        panel.beginSheetModal(for: window) { response in completion(response == .OK ? panel.urls : nil) }
+    }
+    func alert(title: String, message: String, window: NSWindow?, completion: @escaping (Bool) -> Void) {
+        present(title: title, message: message, window: window, buttons: ["OK"]) { _ in completion(true) }
+    }
+    func confirm(title: String, message: String, window: NSWindow?, completion: @escaping (Bool) -> Void) {
+        present(title: title, message: message, window: window, buttons: ["Cancel", "OK"]) { completion($0 == 1) }
+    }
+    func prompt(title: String, message: String, defaultText: String?, window: NSWindow?, completion: @escaping (String?) -> Void) {
+        guard let window else { completion(nil); return }
+        let alert = NSAlert(); alert.messageText = title; alert.informativeText = message
+        alert.addButton(withTitle: "OK"); alert.addButton(withTitle: "Cancel")
+        let field = NSTextField(string: defaultText ?? ""); alert.accessoryView = field
+        alert.beginSheetModal(for: window) { response in completion(response == .alertFirstButtonReturn ? field.stringValue : nil) }
+    }
+    func credentials(title: String, message: String, window: NSWindow?, completion: @escaping ((String, String)?) -> Void) {
+        guard let window else { completion(nil); return }
+        let alert = NSAlert(); alert.messageText = title; alert.informativeText = message
+        alert.addButton(withTitle: "Sign In"); alert.addButton(withTitle: "Cancel")
+        let user = NSTextField(string: ""); let password = NSSecureTextField(string: "")
+        let stack = NSStackView(views: [user, password]); stack.orientation = .vertical; stack.spacing = 8
+        alert.accessoryView = stack
+        alert.beginSheetModal(for: window) { response in completion(response == .alertFirstButtonReturn ? (user.stringValue, password.stringValue) : nil) }
+    }
+    func confirmExternal(title: String, message: String, window: NSWindow?, completion: @escaping (Bool) -> Void) {
+        confirm(title: title, message: message, window: window, completion: completion)
+    }
+    private func present(title: String, message: String, window: NSWindow?, buttons: [String], completion: @escaping (Int) -> Void) {
+        guard let window else { completion(0); return }
+        let alert = NSAlert(); alert.messageText = title; alert.informativeText = message
+        buttons.forEach { alert.addButton(withTitle: $0) }
+        alert.beginSheetModal(for: window) { response in completion(response == .alertSecondButtonReturn ? 1 : 0) }
+    }
+}
+
 struct BrowserNavigationState: Sendable {
     var url: URL?
     var title: String?
@@ -26,6 +96,9 @@ final class BrowserTabSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
     private var downloadDestinations: [ObjectIdentifier: URL] = [:]
     private var downloadProgressTimer: Timer?
     private var isHandlingDownloadNavigation = false
+    var dialogPresenter: BrowserDialogPresenter = AppKitBrowserDialogPresenter()
+    private var pendingCompletions: [UUID: () -> Void] = [:]
+    private var stopped = false
 
     init(tabID: UUID,
          configuration: WKWebViewConfiguration,
@@ -48,6 +121,9 @@ final class BrowserTabSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
     }
 
     func stop() {
+        stopped = true
+        let pending = Array(pendingCompletions.values); pendingCompletions.removeAll()
+        pending.forEach { $0() }
         stateUpdateTask?.cancel()
         stateUpdateTask = nil
         activeNavigationID = nil
@@ -159,10 +235,74 @@ final class BrowserTabSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
                  createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let url = navigationAction.request.url {
+        if navigationAction.navigationType == .linkActivated, let url = navigationAction.request.url {
             store?.sessionDidRequestNewTab(url: url)
+        } else {
+            store?.showNotice("Popup bloccato")
         }
         return nil
+    }
+
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping ([URL]?) -> Void) {
+        dialogPresenter.openPanel(allowsDirectories: parameters.allowsDirectories,
+                                  allowsMultipleSelection: parameters.allowsMultipleSelection, window: webView.window,
+                                  completion: pending(cancel: { completionHandler(nil) }, completion: completionHandler))
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        dialogPresenter.alert(title: frame.request.url?.host ?? "Web page", message: message, window: webView.window,
+                              completion: pending(cancel: completionHandler, completion: { (_: Bool) in completionHandler() }))
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        dialogPresenter.confirm(title: frame.request.url?.host ?? "Web page", message: message, window: webView.window,
+                                completion: pending(cancel: { completionHandler(false) }, completion: completionHandler))
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String,
+                 defaultText: String?, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping (String?) -> Void) {
+        dialogPresenter.prompt(title: frame.request.url?.host ?? "Web page", message: prompt, defaultText: defaultText, window: webView.window,
+                               completion: pending(cancel: { completionHandler(nil) }, completion: completionHandler))
+    }
+
+    func pending<T>(cancel: @escaping () -> Void, completion: @escaping (T) -> Void) -> (T) -> Void {
+        guard !stopped else { cancel(); return { _ in } }
+        guard pendingCompletions.count < 8 else { cancel(); return { _ in } }
+        let id = UUID(); var completed = false
+        pendingCompletions[id] = { if !completed { completed = true; cancel() } }
+        return { [weak self] value in
+            guard let self, !completed else { return }
+            completed = true; self.pendingCompletions.removeValue(forKey: id)
+            completion(value)
+        }
+    }
+
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(.prompt)
+    }
+
+    func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge,
+                 completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust {
+            completionHandler(.performDefaultHandling, nil); return
+        }
+        guard [NSURLAuthenticationMethodHTTPBasic, NSURLAuthenticationMethodHTTPDigest].contains(challenge.protectionSpace.authenticationMethod) else {
+            completionHandler(.performDefaultHandling, nil); return
+        }
+        let host = challenge.protectionSpace.host
+        let finish = pending(cancel: { completionHandler(.cancelAuthenticationChallenge, nil) }, completion: { (credentials: (String, String)?) in
+            guard let credentials else { completionHandler(.cancelAuthenticationChallenge, nil); return }
+            completionHandler(.useCredential, URLCredential(user: credentials.0, password: credentials.1, persistence: .forSession))
+        })
+        let warning = challenge.protectionSpace.protocol == "http" ? " Your password will be sent unencrypted." : ""
+        dialogPresenter.credentials(title: host, message: "Sign in to this server.\(warning)", window: webView.window, completion: finish)
     }
 
     func webView(_ webView: WKWebView,
@@ -179,6 +319,28 @@ final class BrowserTabSession: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
     func webView(_ webView: WKWebView,
                  decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = navigationAction.request.url else { decisionHandler(.allow); return }
+        let action = BrowserNavigationDecision.decide(url: url, navigationType: navigationAction.navigationType,
+                                                       modifierFlags: navigationAction.modifierFlags, buttonNumber: navigationAction.buttonNumber,
+                                                       isMainFrame: navigationAction.targetFrame?.isMainFrame ?? true,
+                                                       shouldPerformDownload: navigationAction.shouldPerformDownload)
+        switch action {
+        case .block:
+            decisionHandler(.cancel); return
+        case .newBackgroundTab:
+            decisionHandler(.cancel); store?.newTab(url: url, title: url.host ?? "New Tab", select: false, isPrivate: store?.isPrivateTab(tabID) ?? false); return
+        case .download:
+            decisionHandler(.download); return
+        case .external(let scheme, let host):
+            decisionHandler(.cancel)
+            let displayURL = String(url.absoluteString.prefix(200))
+            dialogPresenter.confirmExternal(title: "Open external link?", message: "Open this link?\n\(displayURL)", window: webView.window) { [weak self] accepted in
+                guard accepted, let self, !self.stopped, self.store?.sessions[self.tabID] === self else { return }
+                NSWorkspace.shared.open(url)
+            }
+            return
+        case .allow: break
+        }
         if navigationAction.targetFrame?.isMainFrame != false,
            let destination = navigationAction.request.url {
             store?.prepareBlockerForNavigation(tabID: tabID, destination: destination)

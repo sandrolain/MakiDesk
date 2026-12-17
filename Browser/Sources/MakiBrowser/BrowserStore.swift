@@ -1199,6 +1199,19 @@ final class BrowserStore {
         errorText = nil
     }
 
+    func showNotice(_ message: String) {
+        noticeTask?.cancel()
+        noticeText = message
+        noticeTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
+                self?.noticeText = nil
+                self?.noticeTask = nil
+            } catch { return }
+        }
+    }
+
     func copyURL(for tabID: UUID? = nil) {
         guard let tab = tabs.first(where: { $0.id == (tabID ?? selectedTabID) }),
               let url = tab.url else { return }

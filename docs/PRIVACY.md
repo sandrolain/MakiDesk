@@ -358,6 +358,11 @@ window.
 
 ## Browser
 
+HTTP Basic/Digest usernames and passwords are entered in a secure password
+field and supplied to WebKit with session-only persistence. MakiDesk does not
+save or log these credentials; they remain in memory for the active WebKit
+session.
+
 MakiDesk Browser is a separate regular app (`com.makidesk.app.browser`) bundled
 inside MakiDesk. Pages are loaded by WebKit's own WebContent and Networking
 processes; cookies, local storage, cache and the website data store are handled
