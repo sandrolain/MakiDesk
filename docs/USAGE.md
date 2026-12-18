@@ -798,6 +798,10 @@ it running, so its shells keep working.
 - **Window list and search.** The standard **Window** menu lists open helper
   windows. MakiDesk's searchable window palette (`⌥Space`) also includes each
   visible helper window; search by its title or app name.
+- **Clear.** `⌘K` (**Edit ▸ Clear**) clears the focused pane's screen and
+  scrollback, including the tmux history of a tmux-backed pane. While a
+  full-screen program (an editor, a pager) or tmux copy mode is showing, it
+  does nothing.
 - **Find in the scrollback.** `⌘F` opens a find bar over the focused pane, or
   puts the keyboard back in it. Typing searches as you go and the bar reports
   the matches (`3 of 17`, or `No results`); `Return` or `⌘G` moves to the next

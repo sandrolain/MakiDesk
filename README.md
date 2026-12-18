@@ -302,6 +302,7 @@ launch. When tmux is installed, each pane reconnects to its live tmux session
 after the helper quits or crashes; new MakiDesk sessions use a dedicated tmux
 server, while explicitly attached sessions stay on your default server. Closing
 a pane detaches it; ending a managed session is a separate action.
+`⌘K` clears the focused pane and its history,
 `⌘F` searches the focused pane's scrollback and shows how many matches it
 found, and an image on the clipboard is pasted as a PNG file path.
 **Workspace ▸ Rename Workspace…** saves custom titles independently of

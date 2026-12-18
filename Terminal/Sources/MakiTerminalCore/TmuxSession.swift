@@ -113,6 +113,42 @@ public enum TmuxSession {
         return directory
     }
 
+    private static let clearQueue = DispatchQueue(label: "com.makidesk.terminal.tmux-clear",
+                                                  qos: .userInitiated)
+
+    /// ⌘K for a tmux-backed pane: the terminal only sees tmux's alternate
+    /// screen, so the screen and history have to be cleared inside tmux. A
+    /// full-screen program or copy mode is left untouched.
+    public static func clear(target: String,
+                             socketName: String? = nil,
+                             executable: URL? = executableURL(),
+                             completion: (() -> Void)? = nil) {
+        guard target.isEmpty == false, let executable else {
+            completion?()
+            return
+        }
+        clearQueue.async {
+            defer { completion?() }
+            func run(_ arguments: [String]) -> Data? {
+                try? TmuxProcessRunner.run(
+                    executable: executable,
+                    arguments: serverArguments(socketName) + arguments,
+                    timeout: commandTimeout,
+                    maximumOutputBytes: diagnosticOutputLimit
+                ).get()
+            }
+            guard let state = run(["display-message", "-p", "-t", target,
+                                   "#{alternate_on}#{pane_in_mode}"]),
+                  String(data: state, encoding: .utf8)?
+                      .trimmingCharacters(in: .whitespacesAndNewlines) == "00",
+                  run(["send-keys", "-t", target, "C-l"]) != nil else { return }
+            // Redrawing pushes the old screen into the history; give the shell
+            // time to do it before the history is dropped.
+            Thread.sleep(forTimeInterval: 0.15)
+            _ = run(["clear-history", "-t", target])
+        }
+    }
+
     /// Returns every session, including sessions with clients attached elsewhere.
     /// Call away from the main queue.
     public static func sessions(

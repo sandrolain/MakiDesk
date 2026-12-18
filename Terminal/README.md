@@ -77,6 +77,10 @@ identity before the outer app.
   still available. Without tmux, panes use ordinary shells and do not survive
   helper termination. Common tmux paths are checked before PATH. Panes also get
   `MAKIDESK_TERMINAL=1` and `MAKIDESK_WORKSPACE_ID` in their environment.
+- **Clear (`⌘K`):** runs Ghostty's `clear_screen`. For a tmux-backed pane,
+  Ghostty only sees the alternate screen, so a worker also sends `C-l` to the
+  active tmux pane and then drops its history; full-screen programs and copy
+  mode are left untouched.
 - **tmux and Git controls:** workspace rows distinguish tmux panes from
   ordinary shells. The + menu can list and attach tmux sessions that have no
   attached clients by their session name; an empty list is

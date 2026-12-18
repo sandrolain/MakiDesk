@@ -2231,6 +2231,16 @@ final class TerminalWindowController: NSWindowController,
         }
     }
 
+    @objc func clearTerminalAction(_ sender: Any?) {
+        guard let surface = focusedSurfaceView else { return }
+        // Covers plain shells; a no-op while tmux holds the alternate screen.
+        surface.performBindingAction("clear_screen")
+        guard selected < workspaces.count,
+              let pane = paneViews.first(where: { $0.value.surfaceView === surface })?.key,
+              let reference = workspaces[selected].tmuxReference(for: pane) else { return }
+        TmuxSession.clear(target: reference.target, socketName: reference.socketName)
+    }
+
     @objc func findNextAction(_ sender: Any?) {
         navigateSearch(.next)
     }

@@ -339,6 +339,9 @@ final class TerminalAppDelegate: NSObject, NSApplicationDelegate {
         editMenu.addItem(withTitle: "Select All",
                          action: #selector(TerminalSurfaceView.selectAll(_:)),
                          keyEquivalent: "a")
+        menu(editMenu, "Clear",
+             #selector(TerminalWindowController.clearTerminalAction(_:)),
+             "k", [], target)
         editMenu.addItem(.separator())
         menu(editMenu, "Find…",
              #selector(TerminalWindowController.showFindAction(_:)),
