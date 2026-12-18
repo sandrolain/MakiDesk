@@ -1840,8 +1840,9 @@ Notices appear on the display and in the corner chosen in
 
 ## Settings
 
-The Settings window has a **sidebar** on the left; its search finds common
-settings and navigates to the relevant section. The section you pick is
+Open Settings with **⌘,** or from the menu. The Settings window has a **sidebar**
+on the left; its search finds common settings and navigates to the relevant
+section. The section you pick is
 remembered for the next time, and opening **Dropzones…** from the menu goes
 straight to that section. Pages that hold several groups of options — General,
 Windows, Panels and Notifications — begin with a native **segmented control**
@@ -1858,7 +1859,7 @@ reopening Settings starts at the first one.
 - **Panels** — shelf shake settings, the checklist card (visibility, opacity,
   width, corner and display), the countdown card (visibility, opacity, corner
   and display), the window switcher/search appearance (including the groups
-  column and its announcements), the utility bar (pointer reveal, taller three-row
+  column, whether to show empty groups and announcements), the utility bar (pointer reveal, taller three-row
   layout, labels and the buttons file), the annotated screenshot's clipboard copy, the notice for screenshots
   macOS saves, and text recognition quality and correction. The display choice
   *Active display* is the monitor of the last window focus or pointer move;
@@ -1876,7 +1877,8 @@ reopening Settings starts at the first one.
   kinds, command and placeholders, runtime, feedback, and *Test*.
 
 The window is a normal macOS window — its own title bar, with close, minimise and
-zoom — and opens at 800 × 580 or larger, so nothing is clipped beside the
+zoom — that stays below System Settings when granting permissions. It opens at
+800 × 580 or larger, so nothing is clipped beside the
 sidebar. The window is painted with the selected
 palette theme — background, cards, accent and a matching light or dark
 appearance for the native controls — and takes keyboard focus when it opens.
@@ -1896,7 +1898,8 @@ Monokai. The existing Plum, Arctic, Midnight, Caramel and Graphite palettes
 are based on Dracula, Nord, Tokyo Night, Gruvbox and One Dark respectively;
 the Terminal follows each selected palette with matching ANSI colours.
 **Reset to defaults** asks whether groups, notes, clipboard history and
-dropzones should go too; settings always reset.
+dropzones should go too; settings always reset. Reset requires clicking its
+button; Return does not confirm it, and Esc cancels.
 
 ## Keyboard shortcuts
 

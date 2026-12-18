@@ -291,6 +291,7 @@ struct SettingsView: View {
             ResetConfirmationView(store: store) { scope in
                 showResetConfirmation = false
                 store.resetToDefaults(scope: scope)
+                excludedAppsText = store.shelfExcludedApps.joined(separator: ", ")
             } onCancel: {
                 showResetConfirmation = false
             }
@@ -1105,7 +1106,7 @@ struct SettingsView: View {
                         get: { store.showGroupsInPalette },
                         set: { store.updatePaletteGroupsVisibility($0) }
                     ))
-                    Toggle("Only groups with windows", isOn: Binding(
+                    Toggle("Show empty groups", isOn: Binding(
                         get: { store.showEmptyGroupsInPalette },
                         set: { store.updatePaletteEmptyGroups($0) }
                     ))
@@ -2214,7 +2215,6 @@ private struct ResetConfirmationView: View {
                     if includeDropzones { scope.insert(.dropzones) }
                     onReset(scope)
                 }
-                .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)

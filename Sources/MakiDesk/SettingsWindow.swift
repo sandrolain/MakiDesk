@@ -45,6 +45,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
         store.refreshPermissionState()
         store.refreshMacOSTiling()
         NSApp.activate(ignoringOtherApps: true)
+        if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
     }
 
@@ -61,9 +62,9 @@ final class SettingsController: NSObject, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         panel.minSize = minimum
         panel.contentMinSize = minimum
-        // Above ordinary app windows, so the menu's Settings… is not lost
-        // behind another app in an accessory process.
-        panel.level = .floating
+        // Keep Settings at the normal window level so it does not cover
+        // System Settings while the user grants permissions.
+        panel.level = .normal
         panel.tabbingMode = .disallowed
         panel.isMovableByWindowBackground = false
         panel.identifier = NSUserInterfaceItemIdentifier(Self.frameName)

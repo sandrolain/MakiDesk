@@ -571,6 +571,12 @@ struct MakiDeskApp: App {
                 .onAppear(perform: openSetupOnFirstRun)
             }
         }
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { SettingsController.shared.show() }
+                    .keyboardShortcut(",", modifiers: .command)
+            }
+        }
     }
 
     /// Opens Settings on the System page from the menu's deep link.
