@@ -31,10 +31,11 @@ Halves, quarters, golden positions, full screen and a configurable gap. The
 arrow keys walk a ladder of positions, and both arrows of a pair held with `⌃⌥`
 give the whole height (`↑`+`↓`) or width (`←`+`→`) at once; hold the snap key
 while dragging to get the same positions with the mouse. An optional ⌥-drag can
-move a window from anywhere inside it and snap it on release. MakiDesk replaces macOS's basic ⌥-tiling with
-a richer one, and can turn the system one off for you. A focus border in the
-theme accent follows the window receiving your keys, including MakiDesk's own
-windows, and an optional focus dim takes the rest of the screen away — around
+move a window from anywhere inside it and snap it on release. The centered
+preview shows the screen proportion and window size. MakiDesk replaces macOS's
+basic ⌥-tiling with a richer one, and can turn the system one off for you. A
+focus border in the theme accent follows the window receiving your keys,
+including MakiDesk's own windows, and an optional focus dim takes the rest of the screen away — around
 the focused window, the whole app, or a set of windows picked in the switcher.
 
 <p align="center">

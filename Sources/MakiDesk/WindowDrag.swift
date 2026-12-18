@@ -50,6 +50,7 @@ final class WindowDrag {
     private var preview: NSPanel?
     private var previewVisible = false
     private var lastRendered: CGRect = .zero
+    private var lastPreviewInfo: FramePreviewInfo?
     private var nativeGesture = false
     private var nativeOptionHeld = false
     private var nativePointerPoint: CGPoint?
@@ -278,7 +279,16 @@ final class WindowDrag {
             let origin = downPoint ?? snapPoint
             dragging = hypot(snapPoint.x - origin.x, snapPoint.y - origin.y) > Self.dragThreshold
         }
-        if dragging { showPreview(renderFrame(zone(at: snapPoint))) }
+        if dragging {
+            let frame = renderFrame(zone(at: snapPoint))
+            let visible = area
+            let info = FramePreviewInfo(
+                size: frame.size,
+                share: CGSize(width: visible.width > 0 ? frame.width / visible.width : 0,
+                              height: visible.height > 0 ? frame.height / visible.height : 0),
+                limitedByApp: false)
+            showPreview(frame, info: info)
+        }
     }
 
     private var activatorHeld: Bool {
@@ -330,9 +340,13 @@ final class WindowDrag {
         TilingEngine.gapInset(logical, gap: CGFloat(WorkspaceStore.shared.gap))
     }
 
-    private func showPreview(_ axFrame: CGRect) {
+    private func showPreview(_ axFrame: CGRect, info: FramePreviewInfo) {
         let panel = preview ?? makePreview()
         preview = panel
+        if info != lastPreviewInfo {
+            lastPreviewInfo = info
+            (panel.contentView as? NSHostingView<FramePreviewBox>)?.rootView = FramePreviewBox(info: info)
+        }
         if axFrame != lastRendered {
             lastRendered = axFrame
             panel.setFrame(WindowController.flip(axFrame), display: true)
@@ -362,6 +376,7 @@ final class WindowDrag {
         downPoint = nil
         element = nil
         lastRendered = .zero
+        lastPreviewInfo = nil
     }
 
     private func makePreview() -> NSPanel {

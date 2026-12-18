@@ -22,6 +22,39 @@ struct FramePreviewInfo: Equatable {
     let share: CGSize
     /// True when the app's minimum size is what keeps the frame this size.
     let limitedByApp: Bool
+
+    /// A compact description of the visible-screen share occupied by a frame.
+    /// Fractions are recognized within two percentage points.
+    static func proportionLabel(share: CGSize) -> String {
+        let tolerance: CGFloat = 0.02
+        let width = share.width
+        let height = share.height
+
+        if abs(width - 1) <= tolerance && abs(height - 1) <= tolerance { return "Full" }
+        if abs(width - 0.618) <= tolerance && abs(height - 0.618) <= tolerance {
+            return "Golden φ"
+        }
+        if abs(width - 0.5) <= tolerance && abs(height - 0.5) <= tolerance { return "1/4" }
+
+        func axisLabel(_ value: CGFloat) -> String {
+            if abs(value - 1) <= tolerance { return "Full" }
+            let fractions: [(CGFloat, String)] = [
+                (1.0 / 2.0, "1/2"), (1.0 / 3.0, "1/3"), (2.0 / 3.0, "2/3"),
+                (1.0 / 4.0, "1/4"), (3.0 / 4.0, "3/4"), (1.0 / 5.0, "1/5"),
+                (2.0 / 5.0, "2/5"), (3.0 / 5.0, "3/5"), (4.0 / 5.0, "4/5")
+            ]
+            if let fraction = fractions.first(where: { abs(value - $0.0) <= tolerance }) {
+                return fraction.1
+            }
+            return "\(Int((value * 100).rounded()))%"
+        }
+
+        let widthLabel = axisLabel(width)
+        let heightLabel = axisLabel(height)
+        if widthLabel == "Full" { return heightLabel }
+        if heightLabel == "Full" { return widthLabel }
+        return "\(widthLabel) × \(heightLabel)"
+    }
 }
 
 @MainActor
@@ -161,7 +194,7 @@ func makeFramePreviewPanel() -> NSPanel {
     return panel
 }
 
-private struct FramePreviewBox: View {
+struct FramePreviewBox: View {
     var info: FramePreviewInfo? = nil
 
     var body: some View {
@@ -169,27 +202,39 @@ private struct FramePreviewBox: View {
             .fill(WorkspaceStore.shared.theme.accent.opacity(0.18))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(WorkspaceStore.shared.theme.accent, lineWidth: 3))
             .padding(1)
-            .overlay(alignment: .bottomLeading) { detail }
+            .overlay { detail }
     }
 
-    /// Size in points and share of the screen, plus a note when the app's
-    /// minimum size is what stops the frame. Keyboard previews only.
+    /// Frame proportion, size and screen share, plus an optional minimum-size note.
     @ViewBuilder private var detail: some View {
         if let info {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(spacing: 5) {
+                Text(FramePreviewInfo.proportionLabel(share: info.share))
+                    .font(.system(size: 50, weight: .bold, design: .rounded).monospaced())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.35)
                 Text("\(Int(info.size.width.rounded())) × \(Int(info.size.height.rounded())) pt")
+                    .font(.system(size: 21, weight: .semibold, design: .rounded).monospaced())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                 Text("\(Int((info.share.width * 100).rounded()))% × \(Int((info.share.height * 100).rounded()))% of screen")
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 if info.limitedByApp {
                     Text("App minimum size reached")
+                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                         .foregroundStyle(WorkspaceStore.shared.theme.accent)
                 }
             }
-            .font(.system(size: 12, weight: .medium, design: .monospaced))
             .foregroundStyle(WorkspaceStore.shared.theme.text)
-            .padding(8)
+            .padding(10)
             .background(RoundedRectangle(cornerRadius: 6)
                 .fill(WorkspaceStore.shared.theme.surface.opacity(0.92)))
-            .padding(6)
+            .padding(8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
