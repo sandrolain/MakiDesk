@@ -680,11 +680,12 @@ this user-level reader.
 
 `TerminalController`, `DockerController` and `BrowserActivationObserver` watch
 `NSWorkspace.didActivateApplicationNotification`. While any helper is
-frontmost, they call `ShortcutManager.setSuspended(_:keeping:)`: panel, screen
-and desktop rows and the peek hold key are unregistered so the helper receives
+frontmost, they call `ShortcutManager.setSuspended(_:keeping:)`: panel and
+second-level rows and the peek hold key are unregistered so the helper receives
 those combinations. The helper-open rows and, when the existing preference is
 enabled, MakiDesk's window-arrangement rows stay registered. Losing focus puts
-the full table back.
+the full table back. The peek's press and release handlers outlive their Carbon
+registration, so a refused hold key is retried at the next change.
 
 Settings and theme travel as two JSON documents in
 `Terminal/settings.json` and `Terminal/theme.json`, written by MakiDesk and read

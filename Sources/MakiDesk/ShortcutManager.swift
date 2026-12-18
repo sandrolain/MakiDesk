@@ -9,6 +9,23 @@ import Carbon.HIToolbox
 final class ShortcutManager {
     static let signature = OSType(0x4F524244)   // "ORBD"
 
+    /// The two Carbon calls, injectable so tests own no real hot key.
+    struct Registrar {
+        var register: (_ key: UInt32, _ modifiers: UInt32, _ id: EventHotKeyID) -> (OSStatus, EventHotKeyRef?)
+        var unregister: (EventHotKeyRef) -> Void
+
+        static let carbon = Registrar(
+            register: { key, modifiers, id in
+                var ref: EventHotKeyRef?
+                let status = RegisterEventHotKey(key, modifiers, id, GetApplicationEventTarget(), 0, &ref)
+                return (status, ref)
+            },
+            unregister: { UnregisterEventHotKey($0) }
+        )
+    }
+
+    private let registrar: Registrar
+
     private var hotKeys: [EventHotKeyRef] = []
     fileprivate var actions: [UInt32: WindowController.ShortcutAction] = [:]
     /// Press and release handlers for on-demand hot keys, by id.
@@ -21,8 +38,9 @@ final class ShortcutManager {
     private var isSuspended = false
     private var keptIDs: Set<String> = []
     /// The peek's hold key is dynamic, so suspension has to take it away and
-    /// put it back separately from the table.
-    private var peekHoldRegistration: (id: UInt32, press: () -> Void, release: () -> Void)?
+    /// put it back separately from the table. The handlers are kept while the
+    /// key is away; `id` is nil whenever nothing is registered.
+    private var peekHold: (id: UInt32?, press: () -> Void, release: () -> Void)?
     private var handlerRef: EventHandlerRef?
     fileprivate let handler: (WindowController.ShortcutAction) -> Void
 
@@ -33,7 +51,9 @@ final class ShortcutManager {
     var failedCount: Int { blockedShortcutIDs.count + failedDynamicCount }
     private var failedDynamicCount = 0
 
-    init(handler: @escaping (WindowController.ShortcutAction) -> Void) {
+    init(registrar: Registrar = .carbon,
+         handler: @escaping (WindowController.ShortcutAction) -> Void) {
+        self.registrar = registrar
         self.handler = handler
     }
 
@@ -74,7 +94,7 @@ final class ShortcutManager {
     /// as its way in.
     func reload(_ bindings: ShortcutBindings) {
         installHandlerIfNeeded()
-        hotKeys.forEach { UnregisterEventHotKey($0) }
+        hotKeys.forEach(registrar.unregister)
         hotKeys.removeAll()
         actions.removeAll()
         blockedShortcutIDs.removeAll()
@@ -90,11 +110,9 @@ final class ShortcutManager {
             if isSuspended, keptIDs.contains(definition.id) == false { continue }
             guard let binding = bindings.binding(for: definition.id),
                   let action = definition.action else { continue }
-            var ref: EventHotKeyRef?
-            let status = RegisterEventHotKey(
+            let (status, ref) = registrar.register(
                 UInt32(binding.keyCode), UInt32(binding.normalized.modifiers),
-                EventHotKeyID(signature: Self.signature, id: id),
-                GetApplicationEventTarget(), 0, &ref
+                EventHotKeyID(signature: Self.signature, id: id)
             )
             if status == noErr, let ref {
                 hotKeys.append(ref)
@@ -113,19 +131,21 @@ final class ShortcutManager {
         guard suspended != isSuspended || kept != keptIDs else { return }
         isSuspended = suspended
         keptIDs = kept
-        if suspended {
-            if let registration = peekHoldRegistration {
-                unregister(registration.id)
-            }
-        }
         reload(currentBindings)
-        if suspended == false, let registration = peekHoldRegistration {
-            let id = register(key: kVK_ANSI_H, modifiers: Self.ctrlOpt,
-                              onPress: registration.press,
-                              onRelease: registration.release)
-            peekHoldRegistration = id.map {
-                (id: $0, press: registration.press, release: registration.release)
-            }
+        syncPeekHold()
+    }
+
+    /// Makes the peek's hold key match the suspension state. Safe to repeat: a
+    /// second registration of a live combination is refused by Carbon.
+    private func syncPeekHold() {
+        guard let hold = peekHold else { return }
+        if isSuspended {
+            unregister(hold.id)
+            peekHold?.id = nil
+        } else if hold.id == nil {
+            // A refusal keeps the handlers, so the next change tries again.
+            peekHold?.id = register(key: kVK_ANSI_H, modifiers: Self.ctrlOpt,
+                                    onPress: hold.press, onRelease: hold.release)
         }
     }
 
@@ -133,14 +153,12 @@ final class ShortcutManager {
     /// registers and immediately unregisters, so the answer is the one a
     /// `reload` would get; the recorder asks before saving anything.
     func canRegister(_ binding: ShortcutBinding) -> Bool {
-        var ref: EventHotKeyRef?
-        let status = RegisterEventHotKey(
+        let (status, ref) = registrar.register(
             UInt32(binding.keyCode), UInt32(binding.normalized.modifiers),
-            EventHotKeyID(signature: Self.signature, id: 0),
-            GetApplicationEventTarget(), 0, &ref
+            EventHotKeyID(signature: Self.signature, id: 0)
         )
         guard status == noErr, let ref else { return false }
-        UnregisterEventHotKey(ref)
+        registrar.unregister(ref)
         return true
     }
 
@@ -190,12 +208,10 @@ final class ShortcutManager {
     @discardableResult
     func register(key: Int, modifiers: Int, onPress: @escaping () -> Void,
                   onRelease: (() -> Void)? = nil) -> UInt32? {
-        var ref: EventHotKeyRef?
         let id = nextDynamicID
-        let status = RegisterEventHotKey(
+        let (status, ref) = registrar.register(
             UInt32(key), UInt32(modifiers),
-            EventHotKeyID(signature: Self.signature, id: id),
-            GetApplicationEventTarget(), 0, &ref
+            EventHotKeyID(signature: Self.signature, id: id)
         )
         guard status == noErr, let ref else {
             failedDynamicCount += 1
@@ -211,7 +227,7 @@ final class ShortcutManager {
     /// Removes a hot key added with `register(key:modifiers:onPress:onRelease:)`.
     func unregister(_ id: UInt32?) {
         guard let id, let ref = dynamicKeys.removeValue(forKey: id) else { return }
-        UnregisterEventHotKey(ref)
+        registrar.unregister(ref)
         pressHandlers[id] = nil
         releaseHandlers[id] = nil
     }
@@ -226,22 +242,15 @@ final class ShortcutManager {
     /// away, so it is the one binding that needs both halves of the press.
     func registerPeekHold(onPress: @escaping () -> Void,
                           onRelease: @escaping () -> Void) -> UInt32? {
-        peekHoldRegistration = nil
-        guard isSuspended == false else {
-            peekHoldRegistration = (id: 0, press: onPress, release: onRelease)
-            return nil
-        }
-        let id = register(key: kVK_ANSI_H, modifiers: Self.ctrlOpt,
-                          onPress: onPress, onRelease: onRelease)
-        if let id {
-            peekHoldRegistration = (id: id, press: onPress, release: onRelease)
-        }
-        return id
+        unregister(peekHold?.id)
+        peekHold = (id: nil, press: onPress, release: onRelease)
+        syncPeekHold()
+        return peekHold?.id
     }
 
     deinit {
-        hotKeys.forEach { UnregisterEventHotKey($0) }
-        dynamicKeys.values.forEach { UnregisterEventHotKey($0) }
+        hotKeys.forEach(registrar.unregister)
+        dynamicKeys.values.forEach(registrar.unregister)
         if let handlerRef { RemoveEventHandler(handlerRef) }
     }
 }

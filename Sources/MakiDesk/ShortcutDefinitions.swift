@@ -29,25 +29,22 @@ struct ShortcutDefinition: Identifiable {
     var family: ShortcutFamily? { ShortcutFamily.family(of: modifiers) }
 }
 
-/// The four prefixes of the table (S01).
+/// The three prefixes of the table (S01).
 ///
-/// `⇧` means the screen and `⌘` the desktop, so the same letter may appear
-/// twice with different meaning; `⌥` is the five panels opened all day and
-/// `⌃⌥` everything else. The rule is a convention, not a constraint: the
+/// `⌥` is the panel family, `⌃⌥` is the first level, and `⌃⌥⇧` is the
+/// second level. The rule is a convention, not a constraint: the
 /// recorder warns when a combination leaves its family and still registers it.
 enum ShortcutFamily: String, CaseIterable, Sendable {
     case panel
     case general
     case screen
-    case desktop
 
     /// What the prefix means, in one word.
     var name: String {
         switch self {
         case .panel: return "Panel"
         case .general: return "Window"
-        case .screen: return "Screen"
-        case .desktop: return "Desktop"
+        case .screen: return "Second level"
         }
     }
 
@@ -56,22 +53,20 @@ enum ShortcutFamily: String, CaseIterable, Sendable {
         case .panel: return "⌥"
         case .general: return "⌃⌥"
         case .screen: return "⌃⌥⇧"
-        case .desktop: return "⌃⌥⌘"
         }
     }
 
-    /// "⌃⌥⇧ · Screen", as the recorder and the catalog show it.
+    /// "⌃⌥⇧ · Second level", as the recorder and catalog show it.
     var label: String { "\(display) · \(name)" }
 
     /// The family a modifier mask belongs to, or `nil` when it is none of the
-    /// four (a stock macOS combination, for instance).
+    /// three (a stock macOS combination, for instance).
     static func family(of modifiers: Int) -> ShortcutFamily? {
         let mask = modifiers & (controlKey | optionKey | shiftKey | cmdKey)
+        guard mask & cmdKey == 0 else { return nil }
         guard mask & optionKey != 0 else { return nil }
         guard mask & controlKey != 0 else { return .panel }
-        if mask & shiftKey != 0, mask & cmdKey != 0 { return nil }
         if mask & shiftKey != 0 { return .screen }
-        if mask & cmdKey != 0 { return .desktop }
         return .general
     }
 }
@@ -146,14 +141,13 @@ enum ShortcutDisplay {
 enum ShortcutDefinitions {
     static let ctrlOpt = controlKey | optionKey
     static let ctrlOptShift = ctrlOpt | shiftKey
-    static let ctrlOptCmd = ctrlOpt | cmdKey
 
     static let sections: [ShortcutSectionDefinition] = [
         ShortcutSectionDefinition(title: "Window", note: "The menu also has the selected-window layouts.", definitions: window),
         ShortcutSectionDefinition(title: "Layouts", note: nil, definitions: layouts),
-        ShortcutSectionDefinition(title: "Panels", note: "⌥ opens the everyday panels; ⌃⌥ acts on the window and the layouts.", definitions: panels),
+        ShortcutSectionDefinition(title: "Panels", note: "⌥ opens the everyday panels; ⌃⌥ is the first level; ⌃⌥⇧ is the second level.", definitions: panels),
         ShortcutSectionDefinition(title: "Focus", note: "What leaves the screen is per window, and undoable.", definitions: focus),
-        ShortcutSectionDefinition(title: "Groups", note: "⇧ recalls a group; ⌘ adds or removes the front window.", definitions: groups),
+        ShortcutSectionDefinition(title: "Groups", note: "⌃⌥ recalls a group; ⌃⌥⇧ adds or removes the front window.", definitions: groups),
         ShortcutSectionDefinition(title: "Timers", note: "A length with a unit, or a time of day with a colon.", definitions: timers),
         ShortcutSectionDefinition(title: "Peek", note: "The designated window is put away; the hold brings it back.", definitions: peek),
         ShortcutSectionDefinition(title: "Text & colour", note: nil, definitions: capture),
@@ -234,7 +228,7 @@ enum ShortcutDefinitions {
         def("layout.spiral", "Golden spiral — every window in view", section: "Layouts", key: kVK_ANSI_S, action: .spiralLayout),
         def("layout.suggest", "Suggested layout", section: "Layouts", key: kVK_ANSI_A, action: .suggestLayout,
             note: "With “Ask before using” on, the advice waits for a second press."),
-        def("layout.content", "Content-weighted — areas follow the content", section: "Layouts", key: kVK_ANSI_W,
+        def("layout.content", "Content-weighted — areas follow the content", section: "Layouts", key: kVK_ANSI_G, modifiers: ctrlOptShift,
             action: .contentLayout,
             note: "Needs at least three windows. Without Screen Recording it follows the app-kind weights from Settings."),
     ]
@@ -245,7 +239,7 @@ enum ShortcutDefinitions {
             modifiers: optionKey | shiftKey, action: .switchWindowsBack),
         def("panel.search", "Search windows and applications", section: "Panels", key: kVK_Space,
             modifiers: optionKey, action: .searchWindows),
-        def("panel.clipboard", "Clipboard history", section: "Panels", key: kVK_ANSI_V, modifiers: optionKey, action: .clipboardHistory),
+        def("panel.clipboard", "Clipboard history", section: "Panels", key: kVK_ANSI_V, modifiers: ctrlOpt, action: .clipboardHistory),
         def("panel.shelf", "Shelf", section: "Panels", key: kVK_ANSI_D, action: .toggleShelf),
         def("panel.checklist", "Checklist", section: "Panels", key: kVK_ANSI_L, action: .toggleChecklist,
             note: "A small card with the items you tick off; it stays over the other apps."),
@@ -253,20 +247,25 @@ enum ShortcutDefinitions {
 
     private static let focus: [ShortcutDefinition] = [
         def("focus.putAway", "Send the front window away", section: "Focus", key: kVK_ANSI_V,
-            modifiers: ctrlOptCmd, action: .putAwayFront),
+            modifiers: ctrlOptShift, action: .putAwayFront),
         def("focus.everythingBack", "Everything back", section: "Focus", key: kVK_ANSI_A,
-            modifiers: ctrlOptCmd, action: .showEverything),
+            modifiers: ctrlOptShift, action: .showEverything),
         def("focus.undo", "Undo one step", section: "Focus", key: kVK_ANSI_Z,
-            modifiers: ctrlOptCmd, action: .undoStep),
+            modifiers: ctrlOptShift, action: .undoStep),
+    ]
+
+    private static let groupDigitKeyCodes = [
+        kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5,
+        kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9,
     ]
 
     private static let groups: [ShortcutDefinition] = (1...9).flatMap { slot -> [ShortcutDefinition] in
-        let key = kVK_ANSI_1 + (slot - 1)
+        let key = groupDigitKeyCodes[slot - 1]
         return [
             def("group.recall.\(slot)", "Recall group \(slot)", section: "Groups", key: key,
                 action: .recallGroup(slot)),
             def("group.assign.\(slot)", "Add / remove the front window from group \(slot)", section: "Groups",
-                key: key, modifiers: ctrlOptCmd, action: .assignToGroup(slot)),
+                key: key, modifiers: ctrlOptShift, action: .assignToGroup(slot)),
         ]
     }
 
@@ -278,7 +277,7 @@ enum ShortcutDefinitions {
 
     private static let peek: [ShortcutDefinition] = [
         def("peek.designate", "Designate / undesignate the front window", section: "Peek",
-            key: kVK_ANSI_P, modifiers: ctrlOptCmd, action: .peekDesignate),
+            key: kVK_ANSI_H, modifiers: ctrlOptShift, action: .peekDesignate),
         info("peek.hold", "Peek at it while held", section: "Peek", keys: "hold ⌃⌥H",
              note: "Press and hold; release puts it back."),
     ]
@@ -334,18 +333,18 @@ enum ShortcutDefinitions {
             modifiers: ctrlOpt, action: .runCommand,
             note: "Type it in words: tile left, layout grid, group 3, timer 25m. Tab completes, esc closes."),
         def("app.focusBorder", "Show / hide the focus border", section: "App", key: kVK_ANSI_B,
-            modifiers: ctrlOptCmd, action: .toggleFocusBorder),
+            modifiers: ctrlOptShift, action: .toggleFocusBorder),
         def("app.focusDim", "Dim everything but the focused window", section: "App", key: kVK_ANSI_D,
-            modifiers: ctrlOptCmd, action: .toggleFocusDim,
+            modifiers: ctrlOptShift, action: .toggleFocusDim,
             note: "The veil sits below the focused window; menu bar, Dock and MakiDesk's panels stay above it."),
         def("app.focusSelection", "Focus the selected windows", section: "App", key: kVK_ANSI_F,
-            modifiers: ctrlOptCmd, action: .focusSelection),
-        def("app.leaveGroup", "Leave the group in use", section: "App", key: kVK_ANSI_L,
-            modifiers: ctrlOptCmd, action: .leaveGroup),
-        def("app.clearPeek", "Clear the peek designation", section: "App", key: kVK_ANSI_H,
-            modifiers: ctrlOptCmd, action: .clearPeek),
+            modifiers: ctrlOptShift, action: .focusSelection),
+        def("app.leaveGroup", "Leave the group in use", section: "App", key: kVK_ANSI_0,
+            modifiers: ctrlOptShift, action: .leaveGroup),
+        def("app.clearPeek", "Clear the peek designation", section: "App", key: kVK_ANSI_K,
+            modifiers: ctrlOptShift, action: .clearPeek),
         def("app.applyAdvice", "Apply the suggested layout", section: "App", key: kVK_Return,
-            modifiers: ctrlOptCmd, action: .applySuggestedLayout),
+            modifiers: ctrlOptShift, action: .applySuggestedLayout),
         def("app.utilityBar", "Utility bar", section: "App", key: kVK_ANSI_B,
             action: .toggleUtilityBar,
             note: "Rest the pointer in the strip under the menu bar to open it; pin keeps it out."),
@@ -359,7 +358,7 @@ enum ShortcutDefinitions {
             action: .openDocker,
             note: "Opens the native Docker window: containers, images, volumes, networks and cleanup."),
         def("app.browser", "Browser", section: "App", key: kVK_ANSI_W,
-            modifiers: ctrlOptCmd, action: .openBrowser,
+            modifiers: ctrlOpt, action: .openBrowser,
             note: "Opens MakiBrowser with vertical tabs, a per-site ad blocker and an on-device page summary."),
         def("panel.notes", "Notes", section: "App", key: kVK_ANSI_N,
             modifiers: ctrlOpt, action: .openNotes,

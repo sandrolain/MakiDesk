@@ -177,7 +177,7 @@ Where the border marks the window, the focus dim takes the rest of the screen
 away: a dark veil covers everything stacked **below** the focused window, which
 itself and everything above it stay clear. Off by default.
 
-- `⌃⌥⌘D` toggles it; the **Window** menu has the same switch. **Settings ▸
+- `⌃⌥⇧D` toggles it; the **Window** menu has the same switch. **Settings ▸
   Windows ▸ Focus dim** sets opacity (10–80%), fade, colour, what stays sharp
   (the focused window, the whole app, or a set of **selected windows**), whether
   every display is lit or only the active one, whether clicking the desktop dims
@@ -263,7 +263,7 @@ With three or more windows in view, MakiDesk can lay them out as a set:
 | Grid | `⌃⌥G` | Equal cells. |
 | Golden spiral | `⌃⌥S` | A lead window in the widest slot, the rest around it. |
 | Suggested | `⌃⌥A` | The advisor chooses grid or spiral from the number of windows, the content measure, the kind of app and the window sizes, and says why. |
-| Content-weighted | `⌃⌥W` | A squarified treemap whose areas follow each window's weight. |
+| Content-weighted | `⌃⌥⇧G` | A squarified treemap whose areas follow each window's weight. |
 
 The same commands are in the menu **Layout** and in the **Actions** column on
 the right of the window switcher — **Tile / Golden / Content / Auto / Focus**.
@@ -335,7 +335,8 @@ them bigger. A fixed column count is always honoured, and maximum card size
 still caps how large a card may get.
 
 - Move with the arrows; **release ⌥** or press `↩` to open the highlighted
-  window. `Esc` closes (if a group is being edited, it leaves the group first).
+  window. With a remapped switcher shortcut, release its own `⌃`, `⌥` or `⌘`
+  instead (`⇧` only picks the direction). `Esc` closes (if a group is being edited, it leaves the group first).
 - **Space** turns the switcher into a search with the text field focused. Type
   to filter; `↩` opens the highlighted result.
 - **Search also finds applications.** The same text filters the `.app` bundles
@@ -386,7 +387,7 @@ windows — it does not invent a layout.
 | Action | Shortcut |
 |---|---|
 | Recall group 1…9 | `⌃⌥1…9` |
-| Add / remove the front window from group 1…9 | `⌃⌥⌘1…9` |
+| Add / remove the front window from group 1…9 | `⌃⌥⇧1…9` |
 
 Recalling a group brings its members back where they were and puts the windows
 outside the group away (a hidden app, or a minimized window). The **Groups**
@@ -399,7 +400,7 @@ If you do not use groups, **Settings ▸ Panels ▸ Window switcher** turns the
 column off: the palette narrows to the cards, the badges on the thumbnails go
 with it, and the informative notices (added, removed, recalled, left, cleared)
 fall silent. A group that is empty, or whose windows are gone, is still reported
-when you ask for it, and `⌃⌥1…9`, `⌃⌥⌘1…9` and the menu keep working. The same
+when you ask for it, and `⌃⌥1…9`, `⌃⌥⇧1…9` and the menu keep working. The same
 section can hide just the groups with no windows while keeping the column.
 
 The arrangement a group restores is the last arrangement its windows had — move
@@ -412,9 +413,9 @@ Focus keeps only the windows in use and puts the rest away:
 
 | Action | Shortcut |
 |---|---|
-| Send the front window away | `⌃⌥⌘V` |
-| Everything back | `⌃⌥⌘A` |
-| Undo one step | `⌃⌥⌘Z` |
+| Send the front window away | `⌃⌥⇧V` |
+| Everything back | `⌃⌥⇧A` |
+| Undo one step | `⌃⌥⇧Z` |
 
 **Focus Selected Windows** is in the menu: it uses the windows last selected in
 the switcher. What leaves the screen is per window and always reversible; the
@@ -427,13 +428,13 @@ Designate one window and hold a key to see it while you work:
 
 | Action | Shortcut |
 |---|---|
-| Designate / undesignate the front window | `⌃⌥⌘P` |
+| Designate / undesignate the front window | `⌃⌥⇧H` |
 | Peek while held | `hold ⌃⌥H` |
 
 Designating puts the window away (the app hidden, or the window minimized) and
 `⌃⌥H` shows a live overlay until you release. If the window is already on
 screen, the HUD says so; if it was closed, the last in-memory image is shown as
-*no longer open*. The **Peek** menu clears the designation. Nothing about the
+*no longer open*. `⌃⌥⇧K` or the **Peek** menu clears the designation. Nothing about the
 peek is written to disk.
 
 ## Notes
@@ -786,9 +787,9 @@ it running, so its shells keep working.
   quake, a minimized window or an app that macOS has hidden stop rendering;
   their shells keep running and consuming output, and drawing resumes when they
   come back.
-- **While a helper is in front.** MakiDesk suspends its panel, screen and
-  desktop shortcuts, so Terminal, Docker, Browser or Notes receives them.
-  `⌃⌥O`, `⌃⌥Q`, `⌃⌥E`, `⌃⌥N` and `⌃⌥⌘W` stay active, so the helpers remain
+- **While a helper is in front.** MakiDesk suspends its panel and second-level
+  shortcuts, so Terminal, Docker, Browser or Notes receives them.
+  `⌃⌥O`, `⌃⌥Q`, `⌃⌥E`, `⌃⌥N` and `⌃⌥W` stay active, so the helpers remain
   reachable. With **Settings ▸ Terminal ▸ Keep MakiDesk window shortcuts while
   a helper is in front** on (the default), the
   `⌃⌥` window rows stay active too: `⌃⌥←`/`→`/`↑`/`↓` and the other Window
@@ -1118,7 +1119,7 @@ alone, run `task docker:run`.
 
 ## Browser
 
-`⌃⌥⌘W`, or **Browser** in the menu bar's menu, opens **MakiDesk Browser**, a
+`⌃⌥W`, or **Browser** in the menu bar's menu, opens **MakiDesk Browser**, a
 separate WebKit app bundled inside MakiDesk. It is a real regular app: it has
 its own Dock/⌘Tab identity, its window is listed by MakiDesk's window switcher
 and can be tiled or grouped like Terminal and Docker, and closing it quits the
@@ -1296,7 +1297,7 @@ browser without touching MakiDesk.
   blocker is not an extension and works without it.
 
 The browser needs no Accessibility or Screen Recording permission. The
-`⌃⌥⌘W` shortcut is global; the `⌘` shortcuts above work only while the browser
+`⌃⌥W` shortcut is global; the `⌘` shortcuts above work only while the browser
 window is key.
 
 ## BLE scanner
@@ -1339,7 +1340,7 @@ Build and launch it on its own with `task ble:run`.
 
 ## Clipboard history
 
-`⌥V` opens the last **texts and images** you copied. It is **in memory only** and
+`⌃⌥V` opens the last **texts and images** you copied. It is **in memory only** and
 disappears when MakiDesk quits.
 
 - In **Settings**, the **Clipboard history** section’s **Collect copied text and images** switch is on
@@ -1895,30 +1896,31 @@ dropzones should go too; settings always reset.
 
 ## Keyboard shortcuts
 
+The default shortcuts now use `⌃⌥` for the first level and `⌃⌥⇧` for the second; clipboard history is `⌃⌥V`. Existing custom shortcuts are preserved when the settings file is upgraded.
+
 The full list is in the **Keyboard Shortcuts…** window (menu or Settings ▸
-General), searchable by name or key, with the current theme. Four prefixes say
-where a key acts: **`⌥`** the everyday panels (`⌥⇥`, `⌥Space`, `⌥V`), **`⌃⌥`**
-the window and the layouts (`⌃⌥←`, `⌃⌥G`), **`⌃⌥⇧`** the screen
-(`⌃⌥⇧S`, `⌃⌥⇧O`, `⌃⌥⇧M`), **`⌃⌥⌘`** the desktop (`⌃⌥⌘V`, `⌃⌥⌘A`, `⌃⌥⌘Z`). The
-same letter may appear under two prefixes, because the prefix says where. The
+General), searchable by name or key, with the current theme. Three prefixes say
+where a key acts: **`⌥`** the panels (`⌥⇥`, `⌥Space`), **`⌃⌥`** the first level
+(`⌃⌥V`, `⌃⌥←`, `⌃⌥G`), and **`⌃⌥⇧`** the second level
+(`⌃⌥⇧S`, `⌃⌥⇧V`, `⌃⌥⇧A`). The same letter may appear at both levels. The
 main global keys:
 
 | Area | Shortcuts |
 |---|---|
 | Window | `⌃⌥← → ↑ ↓`, `⌃⌥U I J K`, `⌃⌥↩`, `⌃⌥C`, `⌃⌥P`, `⌃⌥F`, `⌃⌥M` |
-| Layouts | `⌃⌥G`, `⌃⌥S`, `⌃⌥A`, `⌃⌥W` |
-| Panels | `⌥⇥`, `⌥⇧⇥`, `⌥Space`, `⌥V`, `⌃⌥D`, `⌃⌥L` |
+| Layouts | `⌃⌥G`, `⌃⌥S`, `⌃⌥A`, `⌃⌥⇧G` |
+| Panels | `⌥⇥`, `⌥⇧⇥`, `⌥Space`, `⌃⌥V`, `⌃⌥D`, `⌃⌥L` |
 | Timers | `⌃⌥T` |
 | Screenshots | `⌃⌥⇧S`, `⌃⌥⇧W`, `⌃⌥⇧C`, `⌃⌥⇧R` |
 | Text from the screen | `⌃⌥⇧O` |
 | Colour picker | `⌃⌥⇧E` |
 | Measure | `⌃⌥⇧M` |
 | Command box | `⌃⌥R` |
-| Groups | `⌃⌥1…9`, `⌃⌥⌘1…9` |
-| Focus | `⌃⌥⌘V`, `⌃⌥⌘A`, `⌃⌥⌘Z` |
-| Focus dim, focus border | `⌃⌥⌘D`, `⌃⌥⌘B` |
+| Groups | `⌃⌥1…9`, `⌃⌥⇧1…9` |
+| Focus | `⌃⌥⇧V`, `⌃⌥⇧A`, `⌃⌥⇧Z` |
+| Focus dim, focus border | `⌃⌥⇧D`, `⌃⌥⇧B` |
 | Pointer effects | `⌃⌥⇧P`, `⌃⌥⇧X` |
-| Peek | `⌃⌥⌘P`, hold `⌃⌥H`, clear `⌃⌥⌘H` |
+| Peek | `⌃⌥⇧H`, hold `⌃⌥H`, clear `⌃⌥⇧K` |
 
 The mini-map has no global key: it is in the menu and in Settings ▸ Panels.
 
@@ -1962,7 +1964,7 @@ The table below is generated from the app's own table, with
 | Grid — every window in view | `⌃⌥G` | Window |
 | Golden spiral — every window in view | `⌃⌥S` | Window |
 | Suggested layout | `⌃⌥A` | Window |
-| Content-weighted — areas follow the content | `⌃⌥W` | Window |
+| Content-weighted — areas follow the content | `⌃⌥⇧G` | Second level |
 
 **Panels**
 
@@ -1971,7 +1973,7 @@ The table below is generated from the app's own table, with
 | Window switcher | `⌥⇥` | Panel |
 | Window switcher — backwards | `⌥⇧⇥` | Panel |
 | Search windows and applications | `⌥Space` | Panel |
-| Clipboard history | `⌥V` | Panel |
+| Clipboard history | `⌃⌥V` | Window |
 | Shelf | `⌃⌥D` | Window |
 | Checklist | `⌃⌥L` | Window |
 
@@ -1979,32 +1981,32 @@ The table below is generated from the app's own table, with
 
 | Command | Keys | Where |
 |---|---|---|
-| Send the front window away | `⌃⌥⌘V` | Desktop |
-| Everything back | `⌃⌥⌘A` | Desktop |
-| Undo one step | `⌃⌥⌘Z` | Desktop |
+| Send the front window away | `⌃⌥⇧V` | Second level |
+| Everything back | `⌃⌥⇧A` | Second level |
+| Undo one step | `⌃⌥⇧Z` | Second level |
 
 **Groups**
 
 | Command | Keys | Where |
 |---|---|---|
 | Recall group 1 | `⌃⌥1` | Window |
-| Add / remove the front window from group 1 | `⌃⌥⌘1` | Desktop |
+| Add / remove the front window from group 1 | `⌃⌥⇧1` | Second level |
 | Recall group 2 | `⌃⌥2` | Window |
-| Add / remove the front window from group 2 | `⌃⌥⌘2` | Desktop |
+| Add / remove the front window from group 2 | `⌃⌥⇧2` | Second level |
 | Recall group 3 | `⌃⌥3` | Window |
-| Add / remove the front window from group 3 | `⌃⌥⌘3` | Desktop |
+| Add / remove the front window from group 3 | `⌃⌥⇧3` | Second level |
 | Recall group 4 | `⌃⌥4` | Window |
-| Add / remove the front window from group 4 | `⌃⌥⌘4` | Desktop |
-| Recall group 5 | `⌃⌥6` | Window |
-| Add / remove the front window from group 5 | `⌃⌥⌘6` | Desktop |
-| Recall group 6 | `⌃⌥5` | Window |
-| Add / remove the front window from group 6 | `⌃⌥⌘5` | Desktop |
-| Recall group 7 | `⌃⌥=` | Window |
-| Add / remove the front window from group 7 | `⌃⌥⌘=` | Desktop |
-| Recall group 8 | `⌃⌥9` | Window |
-| Add / remove the front window from group 8 | `⌃⌥⌘9` | Desktop |
-| Recall group 9 | `⌃⌥7` | Window |
-| Add / remove the front window from group 9 | `⌃⌥⌘7` | Desktop |
+| Add / remove the front window from group 4 | `⌃⌥⇧4` | Second level |
+| Recall group 5 | `⌃⌥5` | Window |
+| Add / remove the front window from group 5 | `⌃⌥⇧5` | Second level |
+| Recall group 6 | `⌃⌥6` | Window |
+| Add / remove the front window from group 6 | `⌃⌥⇧6` | Second level |
+| Recall group 7 | `⌃⌥7` | Window |
+| Add / remove the front window from group 7 | `⌃⌥⇧7` | Second level |
+| Recall group 8 | `⌃⌥8` | Window |
+| Add / remove the front window from group 8 | `⌃⌥⇧8` | Second level |
+| Recall group 9 | `⌃⌥9` | Window |
+| Add / remove the front window from group 9 | `⌃⌥⇧9` | Second level |
 
 **Timers**
 
@@ -2016,30 +2018,30 @@ The table below is generated from the app's own table, with
 
 | Command | Keys | Where |
 |---|---|---|
-| Designate / undesignate the front window | `⌃⌥⌘P` | Desktop |
+| Designate / undesignate the front window | `⌃⌥⇧H` | Second level |
 | Peek at it while held | hold ⌃⌥H | Gesture |
 
 **Text & colour**
 
 | Command | Keys | Where |
 |---|---|---|
-| Recognize text from a selected area | `⌃⌥⇧O` | Screen |
-| Pick a colour from the screen | `⌃⌥⇧E` | Screen |
+| Recognize text from a selected area | `⌃⌥⇧O` | Second level |
+| Pick a colour from the screen | `⌃⌥⇧E` | Second level |
 
 **Screenshots**
 
 | Command | Keys | Where |
 |---|---|---|
-| Annotate a screenshot | `⌃⌥⇧S` | Screen |
-| Annotate a window | `⌃⌥⇧W` | Screen |
-| Annotate the whole display | `⌃⌥⇧C` | Screen |
-| Record an area | `⌃⌥⇧R` | Screen |
+| Annotate a screenshot | `⌃⌥⇧S` | Second level |
+| Annotate a window | `⌃⌥⇧W` | Second level |
+| Annotate the whole display | `⌃⌥⇧C` | Second level |
+| Record an area | `⌃⌥⇧R` | Second level |
 
 **Measure**
 
 | Command | Keys | Where |
 |---|---|---|
-| Measure an area | `⌃⌥⇧M` | Screen |
+| Measure an area | `⌃⌥⇧M` | Second level |
 | Keep a square | ⇧ + drag | Gesture |
 | Measure from the centre | ⌥ + drag | Gesture |
 | Snap to windows and displays | auto | Gesture |
@@ -2048,8 +2050,8 @@ The table below is generated from the app's own table, with
 
 | Command | Keys | Where |
 |---|---|---|
-| Locate pointer | `⌃⌥⇧P` | Screen |
-| Pointer effects on / off | `⌃⌥⇧X` | Screen |
+| Locate pointer | `⌃⌥⇧P` | Second level |
+| Pointer effects on / off | `⌃⌥⇧X` | Second level |
 
 **App**
 
@@ -2059,17 +2061,17 @@ The table below is generated from the app's own table, with
 | Keyboard Shortcuts… | `⌃⌥/` | Window |
 | Screenshots | `⌃⌥Y` | Window |
 | Run a command… | `⌃⌥R` | Window |
-| Show / hide the focus border | `⌃⌥⌘B` | Desktop |
-| Dim everything but the focused window | `⌃⌥⌘D` | Desktop |
-| Focus the selected windows | `⌃⌥⌘F` | Desktop |
-| Leave the group in use | `⌃⌥⌘L` | Desktop |
-| Clear the peek designation | `⌃⌥⌘H` | Desktop |
-| Apply the suggested layout | `⌃⌥⌘↩` | Desktop |
+| Show / hide the focus border | `⌃⌥⇧B` | Second level |
+| Dim everything but the focused window | `⌃⌥⇧D` | Second level |
+| Focus the selected windows | `⌃⌥⇧F` | Second level |
+| Leave the group in use | `⌃⌥⇧0` | Second level |
+| Clear the peek designation | `⌃⌥⇧K` | Second level |
+| Apply the suggested layout | `⌃⌥⇧↩` | Second level |
 | Utility bar | `⌃⌥B` | Window |
 | Terminal | `⌃⌥O` | Window |
 | Terminal quake | `⌃⌥Q` | Window |
 | Docker | `⌃⌥E` | Window |
-| Browser | `⌃⌥⌘W` | Desktop |
+| Browser | `⌃⌥W` | Window |
 | Notes | `⌃⌥N` | Window |
 
 <!-- shortcuts:end -->
@@ -2092,7 +2094,9 @@ changed row restores that one, and **Restore all** at the top puts every
 shortcut back. Changes take effect immediately and are stored in
 `shortcuts.json` in the Application Support folder; a file that cannot be read
 is set aside as `shortcuts.json.bak` and the defaults are used, so a bad file
-never leaves the app without shortcuts.
+never leaves the app without shortcuts. If an update of the default table cannot
+be written back, the HUD says the file was not saved and the next launch tries
+again.
 
 ## Troubleshooting
 

@@ -85,6 +85,17 @@ final class ShortcutBindingsTests: XCTestCase {
                        ShortcutBindings.defaultTable["window.left"])
     }
 
+    func testRestoreRejectsDefaultAlreadyOwnedByAnotherRow() {
+        var bindings = ShortcutBindings.defaults
+        bindings.set(binding(kVK_ANSI_X), for: "panel.clipboard")
+        bindings.set(binding(kVK_ANSI_V, ShortcutDefinitions.ctrlOpt), for: "window.left")
+        let before = bindings
+
+        XCTAssertEqual(bindings.restoreConflict(for: "panel.clipboard")?.title,
+                       ShortcutDefinitions.definition(id: "window.left")?.title)
+        XCTAssertEqual(bindings, before)
+    }
+
     func testRestoreAllDropsEveryOverride() {
         var bindings = ShortcutBindings.defaults
         bindings.set(binding(kVK_ANSI_X), for: "window.left")
@@ -109,9 +120,18 @@ final class ShortcutBindingsTests: XCTestCase {
         bindings.disable("window.left")
     }
 
-    func testANonPositiveKeyCodeIsRejected() {
+    func testANegativeKeyCodeIsRejected() {
         let bindings = ShortcutBindings.defaults
-        XCTAssertEqual(bindings.validationError(for: binding(0), for: "window.left"), .noKey)
+        XCTAssertEqual(bindings.validationError(for: binding(-1), for: "window.left"), .noKey)
+    }
+
+    /// `kVK_ANSI_A` is 0: it must record and survive a load like any key.
+    func testTheAKeyCanBeRecordedAndReloaded() {
+        let combination = binding(kVK_ANSI_A, cmdKey | optionKey)
+        XCTAssertEqual(combination.keyCode, 0)
+        XCTAssertNil(ShortcutBindings.defaults.validationError(for: combination, for: "window.left"))
+        let kept = ShortcutBindings.sanitized(["window.left": ShortcutOverride(binding: combination)])
+        XCTAssertEqual(kept["window.left"]?.binding, combination)
     }
 
     func testThePeekHoldCombinationIsReserved() {
@@ -143,7 +163,7 @@ final class ShortcutBindingsTests: XCTestCase {
     func testSanitizedDropsWhatCannotWork() {
         let overrides: [String: ShortcutOverride] = [
             "nope": ShortcutOverride(binding: binding(kVK_ANSI_X)),
-            "window.left": ShortcutOverride(binding: binding(0)),
+            "window.left": ShortcutOverride(binding: binding(-1)),
             "window.right": ShortcutOverride(binding: binding(kVK_ANSI_X, cmdKey)),
             "window.top": ShortcutOverride(binding: binding(kVK_ANSI_X)),
             "window.bottom": ShortcutOverride(binding: ShortcutBindings.defaultTable["window.bottom"]!),
@@ -223,7 +243,7 @@ final class ShortcutBindingsTests: XCTestCase {
         let json = """
         {"version":1,"bindings":{
           "nope":{"key":1,"modifiers":6144},
-          "window.left":{"key":0,"modifiers":6144},
+          "window.left":{"key":-1,"modifiers":6144},
           "window.top":{"key":7,"modifiers":6144}
         }}
         """
@@ -432,14 +452,14 @@ final class ShortcutBindingsTests: XCTestCase {
     func testAnOlderFileIsMigratedOnce() throws {
         let url = directory.appendingPathComponent("shortcuts.json")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try Data(#"{"version":1,"bindings":{"window.top":{"key":7,"modifiers":6144}}}"#.utf8)
+        try Data(#"{"version":2,"bindings":{"window.top":{"key":7,"modifiers":6144}}}"#.utf8)
             .write(to: url)
 
         let store = ShortcutStore(fileURL: url)
         let snapshot = store.load()
         XCTAssertEqual(snapshot.state, .loaded)
-        XCTAssertEqual(snapshot.migratedFrom, 1)
-        XCTAssertEqual(snapshot.version, 1)
+        XCTAssertEqual(snapshot.migratedFrom, 2)
+        XCTAssertEqual(snapshot.version, 2)
         XCTAssertEqual(snapshot.bindings.binding(for: "window.top"), binding(kVK_ANSI_X),
                        "the override survives the new table")
 
@@ -451,6 +471,22 @@ final class ShortcutBindingsTests: XCTestCase {
         XCTAssertNil(migrated.migratedFrom, "the rewritten file is current")
         XCTAssertEqual(migrated.version, ShortcutStore.currentVersion)
         XCTAssertEqual(migrated.bindings, snapshot.bindings)
+    }
+
+    func testV2MigrationPreservesOverrideThatUsesANewDefault() throws {
+        let url = directory.appendingPathComponent("shortcuts-collision.json")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(#"{"version":2,"bindings":{"window.top":{"key":9,"modifiers":6144}}}"#.utf8).write(to: url)
+        let snapshot = ShortcutStore(fileURL: url).load()
+        XCTAssertEqual(snapshot.migratedFrom, 2)
+        XCTAssertEqual(snapshot.bindings.binding(for: "window.top"), binding(kVK_ANSI_V, ShortcutDefinitions.ctrlOpt))
+        XCTAssertNil(snapshot.bindings.binding(for: "panel.clipboard"), "the user override owns the newly assigned default")
+        let active = ShortcutDefinitions.global.compactMap { snapshot.bindings.binding(for: $0.id)?.normalized }
+        XCTAssertEqual(Set(active).count, active.count, "migration leaves no duplicate combinations")
+    }
+
+    func testNoDefaultUsesCommandModifier() {
+        XCTAssertTrue(ShortcutDefinitions.global.allSatisfy { $0.modifiers & cmdKey == 0 })
     }
 
     func testACurrentFileIsNotMigrated() throws {
@@ -470,7 +506,7 @@ final class ShortcutBindingsTests: XCTestCase {
         XCTAssertEqual(ShortcutFamily.family(of: optionKey | shiftKey), .panel)
         XCTAssertEqual(ShortcutFamily.family(of: ShortcutDefinitions.ctrlOpt), .general)
         XCTAssertEqual(ShortcutFamily.family(of: ShortcutDefinitions.ctrlOptShift), .screen)
-        XCTAssertEqual(ShortcutFamily.family(of: ShortcutDefinitions.ctrlOptCmd), .desktop)
+        XCTAssertNil(ShortcutFamily.family(of: ShortcutDefinitions.ctrlOpt | cmdKey))
         XCTAssertNil(ShortcutFamily.family(of: cmdKey))
         XCTAssertNil(ShortcutFamily.family(of: ShortcutDefinitions.ctrlOptShift | cmdKey))
     }

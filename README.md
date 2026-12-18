@@ -43,7 +43,7 @@ the focused window, the whole app, or a set of windows picked in the switcher.
 </p>
 
 **Layouts with a reason.** `⌃⌥G` grid, `⌃⌥S` golden spiral, `⌃⌥A` suggested and
-`⌃⌥W` content-weighted. The advisor reads the amount of content each window
+`⌃⌥⇧G` content-weighted. The advisor reads the amount of content each window
 shows (with Screen Recording), the kind of app and the window sizes, and says
 why it chose a layout. The content-weighted layout is a squarified treemap:
 areas follow a weight, not a fixed cell, and the seven app-kind weights are
@@ -53,7 +53,7 @@ minimum size is left where it is instead of being squeezed.
 
 ### A browser that stays out of the way
 
-`⌃⌥⌘W` opens **MakiDesk Browser**, a separate WebKit app bundled with MakiDesk
+`⌃⌥W` opens **MakiDesk Browser**, a separate WebKit app bundled with MakiDesk
 and listed by its window switcher: vertical tabs ordered by last use, pinned
 tabs protected from closing, Active and Old groups with a 24/48-hour rule,
 favicon-tinted rows, a compact favicon-only mode and a relative time in
@@ -124,9 +124,9 @@ switcher uses the same two keys.
 ### Groups, Focus and Peek
 
 Keep up to nine sets of windows. `⌃⌥1…9` brings a group back where you left it
-and puts the rest away; `⌃⌥⌘1…9` adds or removes the front window. Focus sends a
-single window away (`⌃⌥⌘V`), brings everything back (`⌃⌥⌘A`) and undoes one step
-(`⌃⌥⌘Z`). Peek (`⌃⌥⌘P`, hold `⌃⌥H`) keeps one designated window one key away.
+and puts the rest away; `⌃⌥⇧1…9` adds or removes the front window. Focus sends a
+single window away (`⌃⌥⇧V`), brings everything back (`⌃⌥⇧A`) and undoes one step
+(`⌃⌥⇧Z`). Peek (`⌃⌥⇧H`, hold `⌃⌥H`) keeps one designated window one key away.
 The switcher's groups column can be hidden in Settings ▸ Panels, with its card
 badges and its notices, for a palette as wide as the windows alone.
 
@@ -170,7 +170,7 @@ read from the deadline, so sleeping cannot make it drift.
 
 ### Clipboard history, kept private
 
-Text and images, in memory, never on disk. `⌥V` opens the searchable list;
+Text and images, in memory, never on disk. `⌃⌥V` opens the searchable list;
 Return or a click pastes into the app you were using. At most 50 entries (pinned items can
 exceed the limit), no duplicates, a bounded image budget, and password
 fields/secure input are skipped. Pin an entry
@@ -430,19 +430,19 @@ Taskfile commands and the signing notes.
 | --- | --- |
 | `⌥⇥` | window switcher |
 | `⌥Space` | search windows and applications |
-| `⌃⌥W` | content-weighted layout |
+| `⌃⌥⇧G` | content-weighted layout |
 | `⌃⌥⇧O` | text from a selected area |
 | `⌃⌥⇧P` | locate pointer |
 | `⌃⌥⇧X` | pointer effects on/off |
 | `⌃⌥N` | MakiDesk Notes |
-| `⌥V` | clipboard history |
+| `⌃⌥V` | clipboard history |
 | `⌃⌥D` | shelf |
 | `⌃⌥L` | checklist |
 
 Every command, including the panels' own keys, is in the **Keyboard Shortcuts**
 window (menu bar or Settings ▸ General) and in the [usage guide](docs/USAGE.md#keyboard-shortcuts).
-The four prefixes are written down: `⌥` the panels opened all day, `⌃⌥` the
-window and the layouts, `⌃⌥⇧` the screen, `⌃⌥⌘` the desktop. Click a key there to record a
+The three prefixes are written down: `⌥` the panels, `⌃⌥` the first level, and
+`⌃⌥⇧` the second level. Click a key there to record a
 new combination, turn a command off or restore the defaults; the choice is
 saved in `shortcuts.json` and survives a restart.
 

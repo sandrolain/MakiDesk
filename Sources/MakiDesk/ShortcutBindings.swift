@@ -225,9 +225,17 @@ struct ShortcutBindings: Equatable, Sendable {
         }
     }
 
+    /// The default row may have been reassigned by another saved override.
+    /// Restore must preserve the current table rather than create a duplicate.
+    func restoreConflict(for id: String) -> ShortcutDefinition? {
+        guard let wanted = Self.defaultTable[id] else { return nil }
+        return conflict(for: wanted, excluding: id)
+    }
+
     func validationError(for binding: ShortcutBinding, for id: String) -> ShortcutValidationError? {
         let wanted = binding.normalized
-        guard wanted.keyCode > 0 else { return .noKey }
+        // 0 is a real key (`kVK_ANSI_A`): only a negative code means no key.
+        guard wanted.keyCode >= 0 else { return .noKey }
         if let reason = Self.systemCombinations[wanted] { return .systemCombination(reason) }
         guard wanted.hasGlobalModifier else { return .needsGlobalModifier }
         if Self.reserved.contains(wanted) { return .reserved(Self.reservedReason) }
@@ -284,7 +292,7 @@ struct ShortcutBindings: Equatable, Sendable {
                 continue
             }
             guard let binding = override.binding,
-                  binding.keyCode > 0,
+                  binding.keyCode >= 0,
                   binding.hasGlobalModifier else { continue }
             let normalized = binding.normalized
             guard normalized != defaultTable[id] else { continue }

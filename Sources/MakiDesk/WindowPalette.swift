@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 import Observation
 
@@ -563,6 +564,9 @@ final class WindowPalette {
     private var presentationDisplayID: CGDirectDisplayID?
     private var originWindowID: String?
     private var openedBackwards = false
+    /// The modifiers of the switcher shortcuts used in this session; releasing
+    /// all of them accepts the selection.
+    private var holdModifiers = 0
     private var pendingBrowseSteps = 0
     private var previewCosts: [String: Int] = [:]
     private var previewDimensions: [String: CGFloat] = [:]
@@ -620,6 +624,10 @@ final class WindowPalette {
             originWindowID = store.mostRecentFocusedWindowID
             openedBackwards = backwards
             pendingBrowseSteps = 0
+        }
+        if mode == .browse {
+            let held = Self.holdModifiers(for: store.shortcutBindings, backwards: backwards)
+            holdModifiers = wasVisible && model.mode == .browse ? holdModifiers | held : held
         }
         let previousMode = model.mode
         let previousID = model.selection < model.filtered.count ? model.filtered[model.selection].id : nil
@@ -1201,6 +1209,18 @@ final class WindowPalette {
         MiniMapController.shared.show(windows: mapped, highlightedIDs: highlighted)
     }
 
+    /// The modifiers to hold while cycling: those of the binding in force,
+    /// without ⇧, which only picks the direction. ⌥ when the row is off.
+    static func holdModifiers(for bindings: ShortcutBindings, backwards: Bool) -> Int {
+        let id = backwards ? "panel.switcherBack" : "panel.switcher"
+        let held = (bindings.binding(for: id)?.modifiers ?? 0) & (controlKey | optionKey | cmdKey)
+        return held == 0 ? optionKey : held
+    }
+
+    static func releasesSwitcher(_ flags: NSEvent.ModifierFlags, holding modifiers: Int) -> Bool {
+        ShortcutBinding.carbonModifiers(from: flags) & modifiers == 0
+    }
+
     private func installMonitor() {
         removeMonitor()
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
@@ -1215,7 +1235,8 @@ final class WindowPalette {
 
     private func handle(_ event: NSEvent) -> Bool {
         if event.type == .flagsChanged {
-            if model.mode == .browse, !event.modifierFlags.contains(.option) {
+            if model.mode == .browse,
+               Self.releasesSwitcher(event.modifierFlags, holding: holdModifiers) {
                 if suppressReleaseActivation {
                     suppressReleaseActivation = false
                     return true

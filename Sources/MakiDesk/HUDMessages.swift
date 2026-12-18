@@ -107,11 +107,11 @@ extension HUDMessage {
         case .pasteboardAndHistory:
             title = historySkipped
                 ? "Text copied · \(size) · history skipped"
-                : "Text copied · \(size) · ⌥V keeps it"
+                : "Text copied · \(size) · ⌃⌥V keeps it"
         case .historyOnly:
             title = historySkipped
                 ? "Text recognized · \(size) · history skipped"
-                : "Text in clipboard history · \(size) · ⌥V"
+                : "Text in clipboard history · \(size) · ⌃⌥V"
         }
         return HUDMessage(title: title, symbol: "text.viewfinder", detail: preview)
     }
@@ -387,10 +387,18 @@ extension HUDMessage {
 
     static let shortcutsRestored = HUDMessage(title: "Shortcuts restored", symbol: "keyboard")
 
-    static func shortcutsMigrated(from: Int, to: Int, changed: Int) -> HUDMessage {
-        HUDMessage(title: "Shortcuts updated · version \(from) → \(to)",
-                   symbol: "keyboard",
-                   detail: changed == 0 ? nil : "\(changed) row(s) adjusted to the new table")
+    static func shortcutsMigrated(from: Int, to: Int, changed: Int,
+                                  saved: Bool = true) -> HUDMessage {
+        let adjusted = changed == 0 ? nil : "\(changed) row(s) adjusted to the new table"
+        guard saved else {
+            // In force for this session only: the next launch migrates again.
+            return HUDMessage(title: "New shortcuts in use · file not saved",
+                              symbol: "exclamationmark.triangle.fill",
+                              detail: adjusted, kind: .warning)
+        }
+        return HUDMessage(title: "Shortcuts updated · version \(from) → \(to)",
+                          symbol: "keyboard",
+                          detail: adjusted)
     }
 
     static let switcherSnapHint = HUDMessage(
@@ -459,7 +467,7 @@ extension HUDMessage {
     static let peekCleared = HUDMessage(title: "Peek cleared", symbol: "eye.slash")
 
     static let peekNotDesignated = HUDMessage(
-        title: "No window designated — ⌃⌥⌘P on the one to peek at", symbol: "eye.slash")
+        title: "No window designated — ⌃⌥⇧H on the one to peek at", symbol: "eye.slash")
 
     static let peekNeedsScreenRecording = HUDMessage(
         title: "Peek needs Screen Recording", symbol: "exclamationmark.triangle.fill")
@@ -469,7 +477,7 @@ extension HUDMessage {
     }
 
     static let peekNoLongerOpen = HUDMessage(
-        title: "No longer open — ⌃⌥⌘P drops the designation", symbol: "eye.slash")
+        title: "No longer open — ⌃⌥⇧K drops the designation", symbol: "eye.slash")
 
     // MARK: - Layouts
 

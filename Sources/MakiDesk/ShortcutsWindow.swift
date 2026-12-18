@@ -137,7 +137,7 @@ enum ShortcutCatalog {
             .init(title: "Paste the selected text", keys: LocalKey.accept.keys, localKey: .accept),
             .init(title: "Paste a row", keys: "Click"),
             .init(title: "Close the panel", keys: LocalKey.cancel.keys, localKey: .cancel),
-        ], note: "⌥V opens it from anywhere; nothing is written to disk."),
+        ], note: "⌃⌥V opens it from anywhere; nothing is written to disk."),
 
         ShortcutSection(title: "Shelf", scope: "Shelf open", items: [
             .init(title: "Quick Look the selected item", keys: LocalKey.preview.keys, localKey: .preview),
@@ -313,7 +313,7 @@ struct ShortcutsView: View {
                     .font(.caption)
                     .foregroundStyle(theme.subtext)
             }
-            Text("⌥ the everyday panels · ⌃⌥ the window · ⌃⌥⇧ the screen · ⌃⌥⌘ the desktop · click a key to change it")
+            Text("⌥ the panels · ⌃⌥ first level · ⌃⌥⇧ second level · click a key to change it")
                 .font(.caption)
                 .foregroundStyle(theme.subtext)
 
@@ -593,8 +593,7 @@ struct ShortcutsView: View {
         message = nil
         // The family is a convention, not a constraint: warn and keep it (S02).
         if let expected = ShortcutDefinitions.definition(id: id)?.family,
-           let recorded = binding.normalized.family,
-           recorded != expected {
+           binding.normalized.family != expected {
             message = "Recorded outside \(expected.label): the key works, it just breaks the pattern."
         }
     }

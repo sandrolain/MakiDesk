@@ -448,7 +448,7 @@ struct ClipboardView: View {
             Text("Nothing copied yet")
                 .font(MakiType.contentMedium)
                 .foregroundStyle(model.theme.text)
-            Text("Copy some text or an image, then press ⌥V.")
+            Text("Copy some text or an image, then press ⌃⌥V.")
                 .font(MakiType.body)
                 .foregroundStyle(model.theme.subtext)
         }

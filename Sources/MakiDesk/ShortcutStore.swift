@@ -49,9 +49,9 @@ struct ShortcutStore {
         }
     }
 
-    /// Version 2 is the four-family table (S01): the same file format, a
+    /// Version 3 changes the default prefixes (S01): the same file format, a
     /// different default table, so an older file is re-resolved once.
-    static let currentVersion = 2
+    static let currentVersion = 3
     static let filePermissions: NSNumber = 0o600
 
     let fileURL: URL

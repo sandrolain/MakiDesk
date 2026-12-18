@@ -38,8 +38,8 @@ final class HUDMessageTests: XCTestCase {
             HUDMessage.textCopied(size: "2 characters", preview: "", to: output).title
         }
         XCTAssertEqual(title(.pasteboard), "Text copied · 2 characters")
-        XCTAssertEqual(title(.pasteboardAndHistory), "Text copied · 2 characters · ⌥V keeps it")
-        XCTAssertEqual(title(.historyOnly), "Text in clipboard history · 2 characters · ⌥V")
+        XCTAssertEqual(title(.pasteboardAndHistory), "Text copied · 2 characters · ⌃⌥V keeps it")
+        XCTAssertEqual(title(.historyOnly), "Text in clipboard history · 2 characters · ⌃⌥V")
     }
 
     /// The preview travels as the detail: moving the title into the catalog
@@ -108,7 +108,23 @@ final class HUDMessageTests: XCTestCase {
             XCTAssertFalse(message.title.contains("Non più"), message.title)
         }
         XCTAssertEqual(HUDMessage.peekNoLongerOpen.title,
-                       "No longer open — ⌃⌥⌘P drops the designation")
+                       "No longer open — ⌃⌥⇧K drops the designation")
+    }
+
+    /// The notice must name the command that clears: the designate key would
+    /// put the front window away instead.
+    func testAClosedPeekPointsAtTheClearShortcut() throws {
+        let clear = try XCTUnwrap(ShortcutBindings.defaults.display(for: "app.clearPeek"))
+        XCTAssertTrue(HUDMessage.peekNoLongerOpen.title.contains(clear))
+    }
+
+    func testAnUnsavedMigrationIsNotAnnouncedAsDone() {
+        let saved = HUDMessage.shortcutsMigrated(from: 2, to: 3, changed: 1)
+        let unsaved = HUDMessage.shortcutsMigrated(from: 2, to: 3, changed: 1, saved: false)
+        XCTAssertEqual(saved.title, "Shortcuts updated · version 2 → 3")
+        XCTAssertEqual(unsaved.title, "New shortcuts in use · file not saved")
+        XCTAssertEqual(unsaved.kind, .warning)
+        XCTAssertEqual(unsaved.detail, saved.detail)
     }
 
     func testAFailedRecognitionSaysWhetherTheDetectorStarted() {

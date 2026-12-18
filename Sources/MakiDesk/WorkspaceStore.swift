@@ -750,12 +750,15 @@ final class WorkspaceStore {
             // A file from the older table: the new defaults are in force, the
             // user's overrides were re-resolved, and the file is rewritten once
             // so the notice is not repeated at every launch (S05).
+            var saved = true
             if case let .failure(error) = ShortcutStore().save(snapshot.bindings) {
+                saved = false
                 MakiLog.shortcuts.error("shortcuts: migration not saved (\(error.localizedDescription, privacy: .public))")
             }
             let changed = snapshot.report.changedCount
             HUDController.shared.show(HUDMessage.shortcutsMigrated(
-                from: from, to: ShortcutStore.currentVersion, changed: changed))
+                from: from, to: ShortcutStore.currentVersion, changed: changed,
+                saved: saved))
         }
         let manager = ShortcutManager { [weak self] action in
             self?.applyShortcut(action)
@@ -828,6 +831,9 @@ final class WorkspaceStore {
     func restoreShortcut(_ id: String) -> ShortcutEditResult {
         guard let definition = ShortcutDefinitions.definition(id: id), definition.isGlobal else {
             return .rejected(.noKey)
+        }
+        if let conflict = shortcutBindings.restoreConflict(for: id) {
+            return .rejected(.conflict(conflict.title))
         }
         var updated = shortcutBindings
         updated.restore(id)

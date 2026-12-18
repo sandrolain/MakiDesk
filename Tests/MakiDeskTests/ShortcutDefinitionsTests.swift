@@ -46,20 +46,26 @@ final class ShortcutDefinitionsTests: XCTestCase {
         XCTAssertEqual(recall.first?.display, "⌃⌥1")
 
         let assign = ShortcutDefinitions.all.first { $0.action == .assignToGroup(1) }
-        XCTAssertEqual(assign?.display, "⌃⌥⌘1")
+        XCTAssertEqual(assign?.display, "⌃⌥⇧1")
+        for slot in 1...9 {
+            let recall = ShortcutDefinitions.all.first { $0.action == .recallGroup(slot) }
+            let assign = ShortcutDefinitions.all.first { $0.action == .assignToGroup(slot) }
+            XCTAssertEqual(recall?.display, "⌃⌥\(slot)")
+            XCTAssertEqual(assign?.display, "⌃⌥⇧\(slot)")
+        }
 
         // Panels use ⌥; actions use ⌃⌥. A letter may repeat between families,
-        // because the prefix says where: ⌃⌥⌘V sends the front window away.
+        // because the first and second levels group related commands.
         let panelKeys = ShortcutDefinitions.all
             .filter { $0.section == "Panels" }
             .map { $0.display }
-        XCTAssertTrue(panelKeys.contains("⌥V"))
+        XCTAssertTrue(panelKeys.contains("⌃⌥V"))
         // Notes is a separate helper app, so it lives under the App section.
         let notes = ShortcutDefinitions.all.first { $0.id == "panel.notes" }
         XCTAssertEqual(notes?.section, "App")
         XCTAssertEqual(notes?.display, "⌃⌥N")
         let putAway = ShortcutDefinitions.all.first { $0.action == .putAwayFront }
-        XCTAssertEqual(putAway?.display, "⌃⌥⌘V")
+        XCTAssertEqual(putAway?.display, "⌃⌥⇧V")
     }
 
     func testDisplayStrings() {
@@ -81,10 +87,14 @@ final class ShortcutDefinitionsTests: XCTestCase {
     func testEveryGlobalRowBelongsToAFamily() {
         for definition in globalDefinitions {
             guard let family = definition.family else {
-                return XCTFail("\(definition.id) is outside the four families")
+                return XCTFail("\(definition.id) is outside the three families")
             }
             XCTAssertTrue(definition.display.hasPrefix(family.display), definition.id)
         }
+    }
+
+    func testOptionCommandWithoutControlHasNoFamily() {
+        XCTAssertNil(ShortcutFamily.family(of: optionKey | cmdKey))
     }
 
     /// `⌥` is the four panels opened all day and nothing else: the price of a
@@ -95,11 +105,10 @@ final class ShortcutDefinitionsTests: XCTestCase {
             .filter { $0.family == .panel }
             .map(\.id)
             .sorted()
-        XCTAssertEqual(ids, ["panel.clipboard", "panel.search",
-                             "panel.switcher", "panel.switcherBack"])
+        XCTAssertEqual(ids, ["panel.search", "panel.switcher", "panel.switcherBack"])
     }
 
-    func testShiftMeansTheScreenAndCommandTheDesktop() {
+    func testShiftMeansTheSecondLevel() {
         func display(_ action: WindowController.ShortcutAction) -> String? {
             ShortcutDefinitions.all.first { $0.action == action }?.display
         }
@@ -108,11 +117,11 @@ final class ShortcutDefinitionsTests: XCTestCase {
         XCTAssertEqual(display(.sampleColor), "⌃⌥⇧E")
         XCTAssertEqual(display(.measureArea), "⌃⌥⇧M")
 
-        XCTAssertEqual(display(.putAwayFront), "⌃⌥⌘V")
-        XCTAssertEqual(display(.showEverything), "⌃⌥⌘A")
-        XCTAssertEqual(display(.undoStep), "⌃⌥⌘Z")
-        XCTAssertEqual(display(.focusSelection), "⌃⌥⌘F")
-        XCTAssertEqual(display(.applySuggestedLayout), "⌃⌥⌘↩")
+        XCTAssertEqual(display(.putAwayFront), "⌃⌥⇧V")
+        XCTAssertEqual(display(.showEverything), "⌃⌥⇧A")
+        XCTAssertEqual(display(.undoStep), "⌃⌥⇧Z")
+        XCTAssertEqual(display(.focusSelection), "⌃⌥⇧F")
+        XCTAssertEqual(display(.applySuggestedLayout), "⌃⌥⇧↩")
     }
 
     /// The command box moved off ⌃Space, which macOS gives to the input source:
